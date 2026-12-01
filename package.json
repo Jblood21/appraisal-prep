@@ -1,0 +1,7 @@
+{
+  "name": "appraisal-prep",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node mailer/server.js", "test": "node mailer/test.mjs" }
+}

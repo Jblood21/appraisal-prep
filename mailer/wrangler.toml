@@ -1,0 +1,23 @@
+name = "appraisal-prep-mailer"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Pages allowed to call the Worker. Add the Lofty page address and any hosted copy of the tool.
+ALLOWED_ORIGINS = "https://lrgcollective.com,https://www.lrgcollective.com"
+# One sending address for everything. The display name changes by message.
+FROM_ADDRESS = "noreply@mail.touradoor.com"  # TEMPORARY: swap to noreply@mail.summithomeloans.com once that domain verifies
+# Financing requests: who receives them, and who gets replies.
+FINANCE_TO = "alanblood@summithomeloans.com,dillan@summithomeloans.com"
+FINANCE_REPLY_TO = "alanblood@summithomeloans.com,dillan@summithomeloans.com"
+# Appraisal packets: blind copy. The agent is copied from AGENTS below.
+PACKET_BCC = "alanblood@summithomeloans.com"
+# Where the privacy policy lives. Fill in the page address that shows the tool.
+PRIVACY_URL = ""
+SUMMIT = '''{"company":"Summit Home Loans","companyNmls":"1790749","address":"375 N Main St. Suite 201, Kaysville, UT 84037","packetCopyLabel":"Alan Blood at Summit Home Loans","people":[{"name":"Alan Blood","title":"Partner & Managing Director","nmls":"103895","phone":"801-706-2802","email":"alanblood@summithomeloans.com"},{"name":"Dillan Lewis","title":"Mortgage Advisor / Lending Manager","nmls":"1337516","phone":"801-678-5347","email":"dillan@summithomeloans.com"}]}'''
+AGENTS = '''{"dao-ly":{"name":"Dao Ly","fromName":"Dao Ly | LRG Collective","title":"Attorney & Principal Broker","brokerage":"LRG Collective","email":"dao@lrgcollective.com","phone":"(801) 755-7519","logo":"https://lrgcollective.com/wp-content/uploads/2025/07/LRG-Collective-Final-Logo-Large_Horizontal-Off-White-1024x712.png"},"default":{"name":"Dao Ly","fromName":"Dao Ly | LRG Collective","title":"Attorney & Principal Broker","brokerage":"LRG Collective","email":"dao@lrgcollective.com","phone":"(801) 755-7519","logo":"https://lrgcollective.com/wp-content/uploads/2025/07/LRG-Collective-Final-Logo-Large_Horizontal-Off-White-1024x712.png"}}'''
+
+# Optional send limit (5 per hour per person). Create with: wrangler kv namespace create RATE, then paste the id.
+# [[kv_namespaces]]
+# binding = "RATE"
+# id = ""
