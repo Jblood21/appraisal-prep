@@ -559,8 +559,9 @@ function nextOf(){const steps=stepsFor(),i=steps.findIndex(s=>s.id===S.seller.st
 function nextLabel(){const n=nextOf();if(!n)return "";const cur=stepById(S.seller.step);if(n.id==="review")return cur.det?"Back to my results":"See my results";return "Save and continue"}
 function renderSeller(keep){
   const sv=S.seller;if(!stepsFor().find(s=>s.id===sv.step))sv.step=stepsFor()[0].id;
-  const steps=stepsFor(),i=steps.findIndex(s=>s.id===sv.step),st=steps[i],pc=percent();
-  if(sv.step==="kb"){syncBaths();ensureKitchen()}
+  const steps=stepsFor(),i=steps.findIndex(s=>s.id===sv.step),st=steps[i];
+  syncBaths();ensureKitchen();
+  const pc=percent();
   CURSTEP="seller:"+st.id;const body=STEP_FN[st.id]();
   const last=st.id==="review";
   const plan='<aside class="wz-plan" aria-label="Your home plan"><div class="plan-hd"><span class="ptitle">Your progress</span><span class="pc"><b id="pct">'+pc+'%</b></span></div><div class="pbar"><i id="pbari" style="width:'+pc+'%"></i></div>'+planHTML("seller")+'</aside>';
