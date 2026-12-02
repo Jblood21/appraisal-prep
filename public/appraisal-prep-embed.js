@@ -116,7 +116,7 @@ const OPTIONS={
   {v:"nofloor",l:"Rooms with no flooring or bare subfloor",sec:"Unit Interior",act:"Finish the flooring in rooms with bare subfloor"},
   {v:"outb",l:"Damaged garage, shed or other building",sec:"Outbuilding",act:"Repair the damaged outbuilding"}],
  doneBy:[{v:"pro",l:"A contractor or company"},{v:"me",l:"Me or family"},{v:"prev",l:"A previous owner"}],
- proofTypes:[{v:"inv",l:"Invoice or receipt"},{v:"permit",l:"Permit and final inspection"},{v:"insp",l:"Inspection report"},{v:"photo",l:"Photos"},{v:"warr",l:"Warranty"}],
+ proofTypes:[{v:"inv",l:"Invoice or receipt"},{v:"permit",l:"Permit and final inspection"},{v:"insp",l:"Inspection report"},{v:"photo",l:"Photos of the finished work"},{v:"warr",l:"Warranty"}],
  inspTypes:[{v:"home",l:"Home inspection"},{v:"roof",l:"Roof"},{v:"sewer",l:"Sewer line scope"},{v:"radon",l:"Radon test"},{v:"pest",l:"Pest or termite"},{v:"struct",l:"Structural engineer"},{v:"elec",l:"Electrical"},{v:"hvac",l:"Heating or cooling service"},{v:"chim",l:"Chimney"},{v:"other",l:"Other"}],
  inspResult:[{v:"clean",l:"Nothing found"},{v:"fixed",l:"Items found and fixed"},{v:"open",l:"Items found, not yet fixed"}],
  workKind:[{v:"replaced",l:"Replaced"},{v:"repaired",l:"Repaired"},{v:"added",l:"Added or upgraded"}],
@@ -153,8 +153,7 @@ const DOCS=[
  {v:"lease",l:"Leases and rent records",ask:"Your own files"},
  {v:"hoa",l:"HOA dues, fees and rules",ask:"Your HOA manager"},
  {v:"solar",l:"Solar agreement or loan terms",ask:"Your solar company"},
- {v:"energy",l:"Energy certificate or rating",ask:"The rater or builder"},
- {v:"photos",l:"Photos of each room and recent work",ask:"Your phone"}];
+ {v:"energy",l:"Energy certificate or rating",ask:"The rater or builder"}];
 /* Each item a buyer can rate. [id, label, hint, risk, question] */
 const BUY_SECTIONS=[
  {id:"out",t:"Outside",items:[
@@ -330,7 +329,7 @@ const STATES=[["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"
 function pickOpts(k){
   if(k==="year"){const a=[];for(let y=nowYear();y>=1850;y--)a.push({v:String(y),l:String(y)});return a}
   if(k==="state")return STATES.map(x=>({v:x[0],l:x[1]}));
-  const m=/^(\d+)-(\d+)$/.exec(k)||[0,0,0],a=[];for(let n=+m[1];n<=+m[2];n++)a.push({v:String(n),l:String(n)});return a
+  const m=/^(\d+)-(\d+)(\+?)$/.exec(k)||[0,0,0,""],a=[];for(let n=+m[1];n<=+m[2];n++)a.push({v:String(n),l:String(n)});if(m[3])a.push({v:String(+m[2]+1),l:"More than "+m[2]});return a
 }
 function fld(p,label,o){
   o=o||{};
@@ -375,13 +374,13 @@ function proofBlock(base,lite){
   return '<div class="proof"><div class="ph">Proof of the work</div>'+(lite?grid(
     fld(base+".who","Who did the work",{ph:"Company or person",opt:1,max:80}),
     fld(base+".date","When it was finished",{ph:"Month and year, like 6/2021",opt:1,dk:1,max:30}))+
-    fld(base+".proof","Papers or photos you have",{t:"chips",opts:"proofTypes",opt:1}):grid(
+    fld(base+".proof","Papers or photos of the finished work",{t:"chips",opts:"proofTypes",opt:1}):grid(
     fld(base+".doneBy","Who did the work",{t:"sel",opts:"doneBy",opt:1}),
     fld(base+".who","Name of the person or company",{ph:"Company or person",opt:1,max:80}),
     fld(base+".date","When it was finished",{ph:"Month and year, like 6/2021",opt:1,dk:1,max:30}),
     fld(base+".permit","Did you get a permit?",{t:"sel",opts:"permit",opt:1,rr:1}))+
     (getP(S,base+".permit")==="y"?grid(fld(base+".permitNo","Permit number",{ph:"Number from the permit",opt:1,max:40,why:"The city can look this up, and so can the appraiser."})):"")+
-    fld(base+".proof","Papers or photos you have",{t:"chips",opts:"proofTypes",opt:1})+
+    fld(base+".proof","Papers or photos of the finished work",{t:"chips",opts:"proofTypes",opt:1})+
     fld(base+".where","Where is it?",{ph:"Email, folder, contractor, city office",opt:1,max:80}))+'</div>';
 }
 function rowCard(title,idx,path,inner){
@@ -460,7 +459,7 @@ const STEPS=[
  {id:"site",t:"Lot and utilities",s:"Lot",det:1,rg:["yard"],why:"A few facts about the lot, the water and sewer, and the road."},
  {id:"sys",t:"Windows, heating and systems",s:"Systems",det:1,rg:["chimney"],why:"Ages and dates for the big parts of the house give the appraiser something to check against."},
  {id:"extras",t:"Garage, extras and energy",s:"Garage",det:1,rg:[],why:"Guest units, other buildings, parking, a pool and solar panels each have their own place in the report."},
- {id:"docs",t:"Papers and photos",s:"Papers",det:1,rg:["papers"],why:"A short list of what you have on hand saves the appraiser a phone call."},
+ {id:"docs",t:"Papers",s:"Papers",det:1,rg:["papers"],why:"A short list of what you have on hand saves the appraiser a phone call."},
  {id:"review",t:"Your results",s:"Results",why:""}
 ];
 const QUICK=STEPS.filter(s=>s.q),DETAIL=STEPS.filter(s=>s.det);
@@ -565,6 +564,12 @@ function syncBaths(){
   save()
 }
 function ensureKitchen(){if(!S.seller.kitchens.length)S.seller.kitchens.push({id:uid(),name:"Main kitchen",upd:{}})}
+function syncKitchens(){
+  const ks=S.seller.kitchens,want=parseInt(S.seller.prop.kitchens,10)||0;if(!want)return;
+  while(ks.length<want)ks.push({id:uid(),auto:true,name:ks.length?"Kitchen "+(ks.length+1):"Main kitchen",upd:{}});
+  while(ks.length>want){const i=ks.slice().reverse().find(k=>k.auto&&!has(k.status)&&!Object.keys(k.upd||{}).length);if(!i)break;ks.splice(ks.indexOf(i),1)}
+  save()
+}
 
 /* ---------- shell ---------- */
 function segBar(){return '<div class="segs" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent()+'" aria-label="Progress">'+QUICK.map(s=>{const f=stepFrac(s.id);return '<i class="'+(f>=.99?"full":f>0?"part":"")+(S.seller.step===s.id?" here":"")+'"></i>'}).join("")+'</div>'}
@@ -573,12 +578,12 @@ function nextLabel(){const n=nextOf();if(!n)return "";const cur=stepById(S.selle
 function renderSeller(keep){
   const sv=S.seller;if(!stepsFor().find(s=>s.id===sv.step))sv.step=stepsFor()[0].id;
   const steps=stepsFor(),i=steps.findIndex(s=>s.id===sv.step),st=steps[i];
-  syncBaths();ensureKitchen();
+  syncBaths();ensureKitchen();syncKitchens();
   const pc=percent();
   CURSTEP="seller:"+st.id;const body=STEP_FN[st.id]();
   const last=st.id==="review";
   const plan='<aside class="wz-plan" aria-label="Your home plan"><div class="plan-hd"><span class="ptitle">Your progress</span><span class="pc"><b id="pct">'+pc+'%</b></span></div><div class="pbar"><i id="pbari" style="width:'+pc+'%"></i></div>'+planHTML("seller")+'</aside>';
-  const head=last?'':'<div class="stephd"><p class="lab" id="stxt">'+esc(stepLabel(st))+'</p>'+(st.q?segBar():'')+'<h2 id="stepH" tabindex="-1">'+esc(st.t)+'</h2><p class="why lead">'+esc(st.why)+'</p><p class="leave">Skip anything you don’t know. Nothing here is required.</p></div>';
+  const head=last?'':'<div class="stephd"><p class="lab" id="stxt">'+esc(stepLabel(st))+'</p>'+(st.q?segBar():'')+'<h2 id="stepH" tabindex="-1">'+esc(st.t)+'</h2><p class="why lead">'+esc(st.why)+'</p>'+(st.id==="area"?'':'<p class="leave">Skip anything you don’t know. Nothing here is required.</p>')+'</div>';
   const bar=last?'<div class="bar-act"><button type="button" class="btn sec" data-act="back">Back</button><span id="saveNote" class="sv">Saved on this device</span></div>':
    '<div class="bar-act"><button type="button" class="btn sec" data-act="back"'+(i===0?" disabled":"")+'>Back</button><button type="button" class="btn pri" data-act="next">'+nextLabel()+'</button></div><div class="skiprow"><button type="button" class="lnk" data-act="skip">Skip this step</button><span class="sv" id="saveNote">Saved on this device</span></div>';
   $("#v-seller").innerHTML='<div class="wiz'+(last?" is-results":"")+'">'+plan+'<div class="wz-main"><div class="stepbody">'+head+body+'</div>'+bar+'</div></div>';
@@ -593,7 +598,6 @@ function liveProgress(){
   const sg=$(".segs");if(sg){sg.setAttribute("aria-valuenow",pc);Array.from(sg.children).forEach((e,j)=>{const f=stepFrac(QUICK[j].id);e.className=(f>=.99?"full":f>0?"part":"")+(S.seller.step===QUICK[j].id?" here":"")})}
   paintPlan();
   const t=$("#tiles");if(t)t.innerHTML=tilesHtml();
-  if(S.seller.step==="docs")refreshPhotos()
 }
 function hookDynamic(){liveSoft();paintPlan()}
 function goStep(id,keep){S.seller.step=id;save();renderSeller(keep)}
@@ -640,6 +644,7 @@ const STEP_FN={
   const full=isFull();
   return callout("The report counts finished space above ground and in the basement as two separate numbers. Rooms with ceilings lower than 7 feet usually get their own line. A good estimate is fine, and you can note where the number came from.")+
    '<div class="tiles" id="tiles">'+tilesHtml()+'</div>'+
+   block("Kitchens",fld("seller.prop.kitchens","How many kitchens does the home have?",{t:"num",pick:"1-4+",nosure:false,why:"Count every full kitchen, including one in a basement or guest unit."}))+
    block("Finished space",grid(
      fld("seller.sqft.ag_fin","Finished space above ground",{t:"num",comma:1,unit:"sq ft",dk:1,why:"Add up the finished rooms on the main level and any upper levels."}),
      fld("seller.sqft.bg_fin","Finished space in the basement",{t:"num",comma:1,unit:"sq ft",dk:1,why:"Include finished rooms that are partly or fully below ground, even with a walkout."})))+
@@ -650,9 +655,8 @@ const STEP_FN={
      fld("seller.sqft.ns_bg","Finished in the basement, but not regular living area",{t:"num",comma:1,unit:"sq ft",opt:1}))+
      fld("seller.sqft.nsReasons","Why that space does not count",{t:"chips",opts:"nsReasons",opt:1})+
      fld("seller.sqft.nsNote","Anything else about that space",{t:"ta",opt:1,rows:2,ph:"A fact, like: loft reached by a ladder"})):"")+
-   block("Where the numbers came from",grid(
-     fld("seller.sqft.source","Source",{t:"sel",opts:"areaSource"}),
-     fld("seller.sqft.measuredBy","Who measured, or the name of the document",{opt:1,max:80,ph:"Name, or County record 2024"})))+
+   block("Where did these numbers come from?",
+     fld("seller.sqft.source","Source of the square footage",{t:"sel",opts:"areaSource"}))+
    block("Basement and ceilings",
      fld("seller.sqft.walkout","Are any finished rooms below ground, including a walkout level?",{t:"ynu"})+
      (full?grid(fld("seller.ceil.main","Ceiling height, main level",{opt:1,ph:"8 ft",dk:1,max:20}),fld("seller.ceil.upper","Ceiling height, upper level",{opt:1,ph:"8 ft",dk:1,max:20}),fld("seller.ceil.lower","Ceiling height, lower level",{opt:1,ph:"7 ft 2 in",dk:1,max:20}),fld("seller.sqft.bgBeds","Bedrooms below ground",{t:"num",opt:1}))+
@@ -696,10 +700,10 @@ const STEP_FN={
   const sum=(+bd.main||0)+(+bd.upper||0)+(+bd.below||0),tot=+P.beds||0,mism=(has(bd.main)||has(bd.upper)||has(bd.below))&&tot&&sum!==tot;
   return block("Roof",grid(fld(sy+"roof.mat","Material",{t:"sel",opts:"roofMat"}),fld(sy+"roof.band","About how old is the roof?",{t:"sel",opts:"roofAge",rr:1,why:"The report asks when the roof was last replaced, in four ranges."}),fld(sy+"roof.year","Year it was last replaced",{t:"num",pick:"year",dk:1,opt:1,why:"A year, or your best guess, helps."}),fld(sy+"roof.cond","Condition today",{t:"sel",opts:"condition"}),fld(sy+"roof.leak","Any leaks?",{t:"ynu"})))+
    block("Garage and parking",fld("seller.parking.types","What does the home have?",{t:"chips",opts:"parking",opt:1,rr:1})+
-    (gar?grid(fld("seller.garage.spaces","Garage spaces",{t:"num",pick:"0-8",dk:1}),fld("seller.garage.sqft","Garage size",{t:"num",unit:"sq ft",dk:1,comma:1,opt:1}),fld("seller.garage.cond","Garage condition today",{t:"sel",opts:"condition"}))+
+    (gar?grid(fld("seller.garage.spaces","How many garage spaces are there?",{t:"num",pick:"1-8+",dk:1,why:"A two-car garage has 2 spaces."}),fld("seller.garage.sqft","Garage size",{t:"num",unit:"sq ft",dk:1,comma:1,opt:1}),fld("seller.garage.cond","Garage condition today",{t:"sel",opts:"condition"}))+
      fld("seller.garage.dmg","Any damage or problems with the garage, such as the door, floor, roof or walls?",{t:"ynu",rr:1})+(g.dmg==="y"?fld("seller.garage.dmgNote","What is it?",{max:100,ph:"Cracked floor slab near the door"}):"")+
      fld("seller.garage.conv","Was any part of the garage turned into living space?",{t:"ynu",rr:1})+(g.conv==="y"?grid(fld("seller.garage.convYear","Year it was converted",{t:"num",pick:"year",dk:1,opt:1}),fld("seller.garage.convPermit","Permit",{t:"sel",opts:"permit",opt:1})):""):"")+
-    grid(fld("seller.parking.drive","Driveway spaces",{t:"num",pick:"0-10",dk:1,opt:1}),fld("seller.parking.surface","Driveway surface",{t:"sel",opts:"driveSurface",opt:1}))+
+    grid(fld("seller.parking.drive","How many driveway spaces are there?",{t:"num",pick:"0-8+",dk:1,opt:1,why:"Count cars that fit on the driveway outside the garage, same way as garage spaces."}),fld("seller.parking.surface","Driveway surface",{t:"sel",opts:"driveSurface",opt:1}))+
     fld("seller.parking.detail","Anything else about parking",{opt:1,max:80,ph:"RV pad on the side"}))+
    block("Bedrooms on each level",'<p class="why">'+(tot?"You gave "+esc(String(tot))+" bedrooms on the Your home step. ":"")+"The report lists bedrooms level by level. Count only rooms used as bedrooms.</p>"+grid(fld("seller.beds.main","Main level",{t:"num",pick:"0-10",dk:1}),fld("seller.beds.upper","Upper levels",{t:"num",pick:"0-10",dk:1}),fld("seller.beds.below","Below ground",{t:"num",pick:"0-10",dk:1}))+(mism?callout("These add up to "+sum+", and the Your home step says "+tot+". Fix either number."):""))+
    block("Floors, walls and ceilings",
@@ -749,8 +753,7 @@ const STEP_FN={
   return callout("This is a list of what you have on hand, and you decide what to share. City and county offices often keep permit records, so you can ask them if you cannot find a copy.")+
    block("Papers",DOCS.map(d=>'<div class="docrow"><div class="dt"><strong>'+esc(d.l)+'</strong><span class="ask">Ask: '+esc(d.ask)+'</span></div>'+
      fld("seller.docs."+d.v+".have",d.l,{t:"seg",opts:[{v:"have",l:"I have it"},{v:"get",l:"I can get it"},{v:"no",l:"I don't have it"}],w:"cmp",sr:1})+
-     fld("seller.docs."+d.v+".where","Where is the "+d.l.toLowerCase()+"?",{opt:1,max:60,ph:"Email, folder, drawer",w:"cmp",sr:1})+'</div>').join(""))+
-   block("Photos you can share","<p class=\"why\">The appraiser takes their own photos. These are the ones you may be asked for. Tick the ones you have, and name each file like \"Basement - Bedroom 2\".</p><div id=\"photoList\">"+photoHtml()+"</div>")
+     fld("seller.docs."+d.v+".where","Where is the "+d.l.toLowerCase()+"?",{opt:1,max:60,ph:"Email, folder, drawer",w:"cmp",sr:1})+'</div>').join(""))
  },
  review(){return reviewBody()}
 };
@@ -812,24 +815,6 @@ function aduFields(){
     fld(b+".permit","Does it have a city permit or registration?",{t:"ynu",rr:1,why:"This paper shows the city approved the unit."}),
     (S.seller.adu.permit==="y"?fld(b+".permitNo","Permit or registration number",{opt:1,max:40}):""))+'</div>'
 }
-/* photos: built from the answers */
-function photoItems(){
-  const sv=S.seller,out=[["all4","All four sides of the home"],["roof","Roof and lot"]];
-  sv.kitchens.forEach((k,i)=>out.push(["k"+k.id,(k.name||"Kitchen")+" (whole room)"]));
-  sv.baths.forEach(b=>out.push(["b"+b.id,(b.name||"Bathroom")+" (whole room)"]));
-  out.push(["beds","Every bedroom"],["living","Living areas and each finished level"]);
-  if(has(sv.sqft.bg_fin)||sv.sqft.walkout==="y")out.push(["bsmt","Each room below ground"]);
-  sv.issues.forEach(x=>out.push(["i"+x.id,(x.feature||"A problem you listed")+": close-up and wide shot"]));
-  OPTIONS.problems.forEach(p=>{if((sv.quick[p.v]||{}).on)out.push(["q"+p.v,p.l+": close-up and wide shot"])});
-  sv.work.forEach(w=>out.push(["w"+w.id,(w.item||"Project")+" after the work"]));
-  OPTIONS.outbuildings.forEach(o=>{if(sv.outb[o.v])out.push(["o"+o.v,o.l+": front, and inside if used as living space"])});
-  sv.rental.rows.forEach(r=>out.push(["r"+r.id,"Inside "+(r.unit||"the rented unit")]));
-  OPTIONS.views.forEach(v=>{if(sv.site.views[v.v])out.push(["v"+v.v,v.l+" view from the home"])});
-  OPTIONS.amenities.forEach(a=>{if(sv.amen[a.v])out.push(["a"+a.v,a.l]) });
-  return out
-}
-function photoHtml(){const it=photoItems(),n=it.filter(x=>S.seller.photos[x[0]]).length;return '<div class="pcount" id="pcount">'+n+' of '+it.length+' ready</div><div class="chips col">'+it.map(x=>'<label class="chip wide"><input type="checkbox" data-p="seller.photos.'+esc(x[0])+'"'+(S.seller.photos[x[0]]?" checked":"")+'><span>'+esc(x[1])+'</span></label>').join("")+'</div>'}
-function refreshPhotos(){const it=photoItems(),n=it.filter(x=>S.seller.photos[x[0]]).length,c=$("#pcount");if(c)c.textContent=n+" of "+it.length+" ready"}
 
 /* ---------- gaps and results ---------- */
 function gaps(){
@@ -864,12 +849,12 @@ function reviewBody(){
    '<p class="lead">Your answers are now a packet your agent can hand to the appraiser, a prep sheet for you, and a list of papers to find. Anything you skipped is marked as not answered.</p>'+
    '<div class="rs-top">'+sheetsHtml()+'<div class="tiles tiles4">'+tile(sv.kitchens.length,sv.kitchens.length===1?"Kitchen":"Kitchens")+tile(sv.baths.length,sv.baths.length===1?"Bathroom":"Bathrooms")+tile(probs,probs===1?"Problem listed":"Problems listed")+tile(sv.work.length,sv.work.length===1?"Project listed":"Projects listed")+'</div></div>';
   h+='<section class="blk" aria-labelledby="nxH"><h3 id="nxH">What to do next</h3><ol class="nexts">'+
-   '<li><div class="nx"><h4>Send the packet to '+esc(ag)+'</h4><p>'+esc(hasAgent()?ag+" gives it to the appraiser.":"Your agent gives it to the appraiser.")+' If your phone can share files, the button below sends it straight from here.</p><div class="rowbtn"><button type="button" class="btn pri" data-act="sendAgent">Send to '+esc(ag)+'</button></div>'+(mailOn()?mailPacketHtml():"")+'</div></li>'+
+   '<li><div class="nx"><h4>Send the packet to my agent</h4>'+(packetMailOn()?mailPacketHtml():'<p>'+esc(hasAgent()?ag+" gives it to the appraiser.":"Your agent gives it to the appraiser.")+' The button opens an email with the packet ready to attach.</p><div class="rowbtn"><button type="button" class="btn pri" data-act="sendAgent">Send to my agent</button></div>')+'</div></li>'+
    '<li><div class="nx"><h4>Read your prep sheet</h4><p>It lists what to do before the visit, the papers to find, and notes for your talk about the seller disclosure.</p><div class="rowbtn">'+oBtn("review","Download my prep sheet","pdf")+'</div></div></li>'+
    (CFG.showFinancing?'<li><div class="nx"><h4>Ask a lender about financing</h4><p>If you plan to buy, sell or refinance, you can ask for a quick financing check. It is optional.</p><div class="rowbtn"><button type="button" class="btn sec" data-go="fin">Get financing info</button></div></div></li>':'')+
    '</ol></section>';
   h+='<section class="blk" aria-labelledby="dcH"><h3 id="dcH">Everything you are getting</h3><p class="lab sm">For the appraiser and your agent</p><ul class="docs">'+
-   docRow("Packet for the appraiser","Your answers, your updates and repairs with proof, and a list of papers and photos. It states facts and offers no opinion of value.",oBtn("packet","Preview","preview")+oBtn("packet","Download PDF","pdf")+oBtn("packet","Print","print")+(canShareFiles()?oBtn("packet","Share","share"):""))+
+   docRow("Packet for the appraiser","Your answers, your updates and repairs with proof, and a list of papers. It states facts and offers no opinion of value.",oBtn("packet","Preview","preview")+oBtn("packet","Download PDF","pdf")+oBtn("packet","Print","print")+(canShareFiles()?oBtn("packet","Share","share"):""))+
    docRow("Prep sheet, agent copy","The same prep sheet with room for your agent’s notes.",oBtn("reviewAgent","Download PDF","pdf"))+
    docRow("Listing prep list","A short to-do list for your agent. It does not go to the appraiser.",oBtn("action","Download PDF","pdf")+oBtn("action","Print","print"))+
    '</ul><p class="lab sm">For you</p><ul class="docs">'+
@@ -1009,8 +994,8 @@ function buyerCmp(){
 }
 
 /* ================= 5. DOCUMENTS: one model, three renderers (preview, PDF, print) ================= */
-const LINE_PACKET="Prepared by the listing agent from information supplied by the seller. Not verified. No opinion of value is offered or requested.";
-const FOOT_COMMON="Provided to help the appraiser. It is not an appraisal, inspection, legal advice or an opinion of value. The appraiser verifies and reports independently.";
+const LINE_PACKET="Prepared from information supplied by the seller and shared by their agent. Not verified. No opinion of value is offered or requested.";
+const FOOT_COMMON="This information comes from the seller, shared through their agent. It describes the home\u2019s current condition and updates, has not been independently verified, and is meant as general guidance only. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. Verify all information separately.";
 const addrOf=()=>{const p=S.seller.prop;const cs=[[p.city,p.state].filter(Boolean).join(", "),p.zip].filter(Boolean).join(" ");return[p.addr,cs].filter(Boolean).join(", ")};
 const dash=v=>has(v)?val(v):"";
 const sf=v=>v==="?"?"Not sure":commas(String(v));
@@ -1121,12 +1106,11 @@ function packetModel(){
   if(ex.length){B.push({t:"h2",x:"Other buildings, parking and extras"});B.push({t:"kv",x:ex,cols:1})}
   if(sv.rental.any==="y"&&sv.rental.rows.length){B.push({t:"h2",x:"Rental information"});B.push({t:"table",cols:[{h:"Unit",w:.14},{h:"Bed / bath",w:.1},{h:"Rent",w:.1},{h:"Status",w:.14},{h:"Lease",w:.18},{h:"Utilities",w:.14},{h:"Notes",w:.2}],rows:sv.rental.rows.map(r=>[r.unit||"",[r.beds,r.baths].map(x=>has(x)?x:"-").join(" / "),money(r.rent),L("rentStatus",r.status),[r.leaseStart,r.leaseEnd].filter(Boolean).join(" to "),L("rentUtil",r.util),[r.concess?"concessions: "+(L("yn",r.concess)||"not sure"):"",r.furn?"furnished: "+(L("yn",r.furn)||"not sure"):""].filter(Boolean).join("; ")])});if(sv.rental.meters)B.push({t:"p",x:"A unit has its own meter: "+(L("yn",sv.rental.meters)||"Not sure")})}
   /* index */
-  B.push({t:"h2",x:"Document and photo index"});
+  B.push({t:"h2",x:"Document index"});
   if(ix.rows.length)B.push({t:"table",cols:[{h:"Ref",w:.07},{h:"What it covers",w:.27},{h:"Done by",w:.17},{h:"Date",w:.1},{h:"Permit",w:.14},{h:"Papers and where kept",w:.25}],rows:ix.rows});
   else B.push({t:"p",x:"No proof references were entered."});
   const dh=DOCS.filter(d=>(sv.docs[d.v]||{}).have==="have"),dg=DOCS.filter(d=>(sv.docs[d.v]||{}).have==="get");
   if(dh.length||dg.length)B.push({t:"p",x:"Papers on hand: "+(dh.map(d=>d.l).join(", ")||"none marked")+(dg.length?". Can get: "+dg.map(d=>d.l).join(", "):"")+"."});
-  const ph=photoItems().filter(x=>sv.photos[x[0]]);if(ph.length)B.push({t:"p",x:"Photos on hand: "+ph.map(x=>x[1]).join("; ")+"."});
   B.push({t:"p",x:"Documents stay with the owner. Ask for any item by its reference number."});
   if(has(m.access)){B.push({t:"h2",x:"Access"});B.push({t:"p",x:m.access})}
   const un=gaps().map(g=>g.t).concat(stepsFor().filter(s=>sv.done[s.id]==="skip").map(s=>"Step skipped: "+s.t));
@@ -1222,7 +1206,6 @@ function actionModel(){
   B.push({t:"h2",x:"Match the numbers"});
   B.push({t:"checks",x:[{t:"Compare finished above ground ("+(dash(sv.sqft.ag_fin)||"not given")+") and below ground ("+(dash(sv.sqft.bg_fin)||"not given")+") with the MLS entry and county record"},{t:"Compare bedrooms ("+(dash(P.beds)||"not given")+") with the listing. Rooms below ground need an exit window to count as bedrooms"},{t:"Note where each number came from"}]});
   const adu=[];if(sv.outb.adu)adu.push({t:"Guest unit: confirm entry, address, meters, rental status and city permit or registration"});if(sv.rental.any==="y")adu.push({t:"Rented space: collect leases and the current rent roll from the seller"});if(sv.outb.adu||sv.rental.any==="y"){B.push({t:"h2",x:"Guest unit and rental"});B.push({t:"checks",x:adu})}
-  B.push({t:"h2",x:"Photo plan"});B.push({t:"checks",x:photoItems().slice(0,10).map(x=>({t:x[1],on:!!sv.photos[x[0]]}))});
   B.push({t:"h2",x:"Dates"});B.push({t:"kv",x:[["Appraisal visit",sv.meta.inspect||"______________"],["Listing date","______________"],["Seller disclosure deadline (from the contract)","______________"]],cols:1});
   B.push({t:"h2",x:"Next conversation with the seller"});
   B.push({t:"checks",x:[{t:"Walk through the open items and who will fix each one"},{t:"Agree which papers the seller will find by what date"},{t:"Explain that the seller disclosure is a separate form completed with the broker or an attorney"},{t:"Send the packet through the lender or appraisal company channel when the appraisal is ordered"}]});
@@ -1406,25 +1389,23 @@ function mailPacketHtml(){
   if(!packetMailOn())return "";
   const mp=S.ui.mp||(S.ui.mp={}),ag=agentName(),first=lenderPeople()[0];
   if(mp.sent)return '<div class="callout ok" role="status">'+esc(mp.sent)+'</div>';
-  const consent="Email me the packet. I understand a copy also goes to "+ag+" and to "+first.name+" at "+lenderOf().company+".";
-  return '<form id="mpForm" class="mailform" novalidate><h4>Email me the packet</h4><p>You get a PDF copy by email, and '+esc(ag)+' gets one too.</p>'+
+  return '<form id="mpForm" class="mailform" novalidate><p>'+esc(hasAgent()?ag+" gives it to the appraiser.":"Your agent gives it to the appraiser.")+' Add your name and email. The packet goes to '+esc(hasAgent()?ag:"your agent")+', and you get a copy.</p>'+
    grid(fld("ui.mp.name","Your name",{am:"name",max:60,ek:"next"}),fld("ui.mp.email","Your email",{t:"email",am:"email"}))+
-   '<label class="chip wide chk"><input type="checkbox" id="mpConsent" data-p="ui.mp.consent"'+(mp.consent?" checked":"")+'><span>'+esc(consent)+'</span></label>'+
    '<div class="soft" id="mpErr" role="alert"></div>'+
-   '<div class="rowbtn"><button type="submit" class="btn sec" id="mpGo">Email me the packet</button></div>'+
-   '<p class="small">What is sent: your name, your email address and the packet. <button type="button" class="lnk" data-go="privacy">Privacy policy</button></p></form>'
+   '<div class="rowbtn"><button type="submit" class="btn pri" id="mpGo">Send to my agent</button></div>'+
+   '<p class="small">What is sent: your name, your email address and the packet. Where it goes is in the <button type="button" class="lnk" data-go="privacy">privacy policy</button>.</p></form>'
 }
 async function submitMp(ev){
   ev.preventDefault();const mp=S.ui.mp||(S.ui.mp={}),err=$("#mpErr"),btn=$("#mpGo"),em=(mp.email||"").trim();
-  const miss=[];if(!(mp.name||"").trim())miss.push("your name");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))miss.push("an email address that looks like name@example.com");if(!mp.consent)miss.push("a tick in the box");
+  const miss=[];if(!(mp.name||"").trim())miss.push("your name");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))miss.push("an email address that looks like name@example.com");
   if(miss.length){err.textContent="Please add "+miss.join(", ")+".";return}
   err.textContent="";busy(btn,true);btn.textContent="Sending";
   try{
     await ensurePdf();const m=MODELS.packet();mp.rid=mp.rid||rid();
     const ok=await postMail({type:"appraisal",clientName:mp.name.trim(),clientEmail:em,agentKey:CFG.agentKey,pdf:pdfB64(m),filename:m.file,consent:{contact:true,wordingVersion:MAIL_CONSENT_VERSION,at:new Date().toISOString()},requestId:mp.rid});
     if(!ok)throw new Error("send");
-    mp.sent="Sent. Check "+em+" for your packet.";renderSeller(true);announce("Packet sent")
-  }catch(e){err.textContent="The email did not go through. Download the PDF above, or try again.";busy(btn,false);btn.textContent="Email me the packet"}
+    mp.sent="Sent. "+(hasAgent()?agentName():"Your agent")+" has the packet, and a copy is on its way to "+em+".";renderSeller(true);announce("Packet sent")
+  }catch(e){err.textContent="The email did not go through. Download the PDF above, or try again.";busy(btn,false);btn.textContent="Send to my agent"}
 }
 
 /* ================= PRIVACY POLICY ================= */
@@ -1438,7 +1419,7 @@ function renderPrivacy(){
   '<h2>What stays on your device</h2><p>Your answers to the seller questions and the buyer checklist are saved in your browser on this device, so you can come back to them. We do not receive them. Clearing your browser data, or using Clear my answers, deletes them.</p>'+
   '<h2>What we receive, and only when you send it</h2>'+li([
     '<strong>A financing request.</strong> Your first and last name, email, phone, what you are planning, when you are thinking of moving, and a record of when you agreed to be contacted and which wording you agreed to. It goes to '+esc(who)+' at '+esc(ln.company)+'. A PDF copy goes to you and to them.',
-    '<strong>An appraisal packet by email.</strong> Your name, your email address, and the packet, which holds the home details you chose to include. It goes to you and to '+esc(ag)+'. A copy also goes to '+esc(ppl[0].name)+' at '+esc(ln.company)+'.'])+
+    '<strong>An appraisal packet by email.</strong> Your name, your email address, and the packet, which holds the home details you chose to include. It goes to '+esc(ag)+' and to you. When you press Send, a copy also goes to '+esc(ppl[0].name)+' at '+esc(ln.company)+', who provides this tool. That copy is how '+esc(ln.company)+' can answer questions about it, and it is not a financing request.'])+
   '<h2>How we use it</h2>'+li([
     'Reply to your request, and contact you by phone, text or email about financing if you asked us to.',
     'Send you and the people named above your PDF.',
@@ -1553,19 +1534,19 @@ const CRM_MAP={
  "ui.fin.email":["yes","native: emails[0]"],"ui.fin.phone":["yes","native: phones[0]"],
  "ui.fin.goal":["yes (minimal)","native: leadTypes (Seller 1, Buyer 2, Homeowner 8) and tags"],
  "ui.fin.time":["yes (minimal)","note content. Native buyingTimeFrame or sellingTimeFrame once Lofty's allowed values are confirmed"],
- "ui.mp.name":["no","emailed with the packet only"],"ui.mp.email":["no","emailed with the packet only"],"ui.mp.consent":["no","the send itself"],
+ "ui.mp.name":["no","emailed with the packet only"],"ui.mp.email":["no","emailed with the packet only"],
  "ui.fin.consent":["required","tag consent-contact plus consent record (wording version, timestamp) in the note"],
  "seller.prop.addr":["no","stays on the device"],"seller.prop.city":["no","stays on the device"],
  "seller.prop.state":["no","stays on the device"],"seller.prop.zip":["no","stays on the device"]
 };
-const OUT_MAP=[[/^seller\.(meta\.access|meta\.order|meta\.appraiser|meta\.inspect)/,"Appraiser packet (cover or access)"],[/^seller\.docs/,"Packet index, checklist"],[/^seller\.photos/,"Packet index, listing prep list"],[/^seller\.(quick|issues)/,"Packet, review sheet, listing prep list"],[/^seller\.work/,"Packet, review sheet"],[/^seller\.prop\.(hoa|special)/,"Packet, disclosure worksheet"],[/^seller\.site/,"Packet, disclosure worksheet"],[/^seller\./,"Packet"],[/^buyer\./,"Buyer walkthrough report"],[/^ui\.af/,"Link and settings only"],[/^ui\.fin/,"Financing request only"]];
+const OUT_MAP=[[/^seller\.(meta\.access|meta\.order|meta\.appraiser|meta\.inspect)/,"Appraiser packet (cover or access)"],[/^seller\.docs/,"Packet index, checklist"],[/^seller\.(quick|issues)/,"Packet, review sheet, listing prep list"],[/^seller\.work/,"Packet, review sheet"],[/^seller\.prop\.(hoa|special)/,"Packet, disclosure worksheet"],[/^seller\.site/,"Packet, disclosure worksheet"],[/^seller\./,"Packet"],[/^buyer\./,"Buyer walkthrough report"],[/^ui\.af/,"Link and settings only"],[/^ui\.fin/,"Financing request only"]];
 function FIELD_MAP(){
   const out=[];
   Object.keys(REG).sort().forEach(k=>{const r=REG[k],c=CRM_MAP[k];
     out.push({key:k,label:r.label,step:r.step,input:r.t,options:r.opts,sendToCrm:c?c[0]:"no (stays on device; PDF only if the owner shares it)",loftyTarget:c?c[1]:"none",appearsIn:(OUT_MAP.find(m=>m[0].test(k))||[0,""])[1]})});
   [["ui.fin.addr","Include the address of my home"],["ui.fin.agentCopy","Also send my agent a copy of the home details"],["ui.fin.consent","Consent to be contacted (not pre-checked)"]].forEach(a=>{const c=CRM_MAP[a[0]];out.push({key:a[0],label:a[1],step:"Get financing info",input:"checkbox",options:null,sendToCrm:c[0],loftyTarget:c[1],appearsIn:"Financing request only"})});
   [["cfg.agentName","Agent name","URL agent or an or a"],["cfg.brokerage","Brokerage","URL brokerage or br or b"],["cfg.phone","Agent phone","URL phone or ph or p"],["cfg.email","Agent email","URL email or em or e"],["cfg.license","License number","URL license or lc"],["cfg.website","Website","URL site or wb"],["cfg.photoUrl","Agent photo URL","URL photo"],["cfg.logoUrl","Logo URL","URL logo"],["cfg.leadEndpoint","Relay URL","URL lead"],["cfg.leadEmail","Fallback email","URL leademail or le"],["cfg.agentKey","Agent key (not a secret)","URL key or ak"],["cfg.mode","Which tools show","URL mode"],["cfg.showFinancing","Show the financing step","URL fin=0 or nl=1 hides it"],["cfg.lender.*","Lender card (name, NMLS, company, phone, email)","URL ln lm lp lk, or the config block"]].forEach(a=>out.push({key:a[0],label:a[1],step:"Agent config",input:"config",options:null,sendToCrm:"no",loftyTarget:"Agent identity is routing and branding, not a lead field. Relay maps agentKey to assignedUserId or pondId (never both)",appearsIn:"Header, footer, PDFs (agent only; the lender card appears only in Get financing info)",source:a[2]}));
-  [["seller.photos.*","Photo checklist ticks","chips"],["seller.share.*","Share controls (permit numbers, contact, amounts)","chips"],["seller.floorTypes","Floor types","chips"],["seller.parking.types","Parking and garage types","chips"],["seller.done.*","Step done or skipped","internal"],["seller.path","Quick or full path","internal"],["seller.step","Last step worked on (resume)","internal"]].forEach(a=>{if(!out.find(o=>o.key===a[0]))out.push({key:a[0],label:a[1],step:"internal",input:a[2],options:null,sendToCrm:"no",loftyTarget:"none",appearsIn:"Packet index"})});
+  [["seller.share.*","Share controls (permit numbers, contact, amounts)","chips"],["seller.floorTypes","Floor types","chips"],["seller.parking.types","Parking and garage types","chips"],["seller.done.*","Step done or skipped","internal"],["seller.path","Quick or full path","internal"],["seller.step","Last step worked on (resume)","internal"]].forEach(a=>{if(!out.find(o=>o.key===a[0]))out.push({key:a[0],label:a[1],step:"internal",input:a[2],options:null,sendToCrm:"no",loftyTarget:"none",appearsIn:"Packet index"})});
   return out
 }
 
