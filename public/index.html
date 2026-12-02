@@ -1644,6 +1644,7 @@ function quickTile(it){
     h+='<div class="qb">'+(it.note&&+S.seller.prop.year&&+S.seller.prop.year<1978?'<p class="why">'+esc(it.note)+'</p>':"")+
       fld(b+".status","Where does it stand?",{t:"seg",opts:"fixStatus",rr:1})+
       grid(fld(b+".where","Where is it?",{opt:1,max:60,ph:"Back deck, upstairs hall"}),fld(b+".affect","Could it affect the safety or structure of the home?",{t:"ynu",opt:1,why:"The appraiser decides this. Your best guess helps."}))+
+      (q.status==="will"||q.status==="no"?fld(b+".cost","Estimated cost to repair",{t:"num",unit:"$",comma:1,opt:1,why:"Your best guess or a quote. It prints on the prep sheet only, never in the appraiser packet."}):"")+
       (q.status==="fixed"?proofBlock(b+".proof",!isFull()):"")+'</div>'}
   return h+'</div>'
 }
@@ -1651,7 +1652,7 @@ function issueFields(b,x){
   return grid(fld(b+".sec","Area",{t:"sel",opts:"sections",nosure:false}),fld(b+".feature","What is it?",{max:60}),fld(b+".loc","Where is it?",{opt:1,max:60}))+
    fld(b+".desc","What you know about it",{t:"ta",rows:2,opt:1,ph:"A fact, like: stain on the ceiling below the upstairs bath"})+
    fld(b+".affect","Could it affect the safety or structure of the home?",{t:"ynu",opt:1})+
-   fld(b+".status","Where does it stand?",{t:"seg",opts:"fixStatus",rr:1})+(x.status==="fixed"?proofBlock(b+".proof",!isFull()):"")
+   fld(b+".status","Where does it stand?",{t:"seg",opts:"fixStatus",rr:1})+(x.status==="will"||x.status==="no"?fld(b+".cost","Estimated cost to repair",{t:"num",unit:"$",comma:1,opt:1,why:"Your best guess or a quote. It prints on the prep sheet only, never in the appraiser packet."}):"")+(x.status==="fixed"?proofBlock(b+".proof",!isFull()):"")
 }
 function workFields(b,x){
   return fld(b+".kind","What kind of work",{t:"seg",opts:"workKind"})+
@@ -1877,8 +1878,8 @@ function statusText(x){
 /* problems in one list, safety and health first */
 function problemList(){
   const sv=S.seller,out=[];
-  OPTIONS.problems.forEach(p=>{const q=sv.quick[p.v];if(q&&q.on)out.push({key:p.v,act:p.act,health:!!p.health,sec:p.sec,item:p.l,where:q.where,affect:q.affect,status:q.status,proof:q.proof,quick:true})});
-  sv.issues.forEach(x=>{if(has(x.feature)||has(x.desc))out.push({key:x.id,health:false,sec:x.sec,item:x.feature||"Other",where:x.loc,desc:x.desc,affect:x.affect,status:x.status,proof:x.proof})});
+  OPTIONS.problems.forEach(p=>{const q=sv.quick[p.v];if(q&&q.on)out.push({key:p.v,act:p.act,health:!!p.health,sec:p.sec,item:p.l,where:q.where,affect:q.affect,status:q.status,cost:q.cost,proof:q.proof,quick:true})});
+  sv.issues.forEach(x=>{if(has(x.feature)||has(x.desc))out.push({key:x.id,health:false,sec:x.sec,item:x.feature||"Other",where:x.loc,desc:x.desc,affect:x.affect,status:x.status,cost:x.cost,proof:x.proof})});
   out.sort((a,b)=>(b.health-a.health));return out
 }
 const WHO_FIX={rail:"Carpenter or handyman",detect:"You (batteries or new units)",wire:"Licensed electrician",water:"Plumber or moisture specialist",hvac:"Heating and cooling technician",paint:"Lead-safe painter if built before 1978",pump:"Radon or plumbing contractor",roof:"Roofer",found:"Structural engineer, then a contractor",rot:"Carpenter",glass:"Window company",grade:"Landscaper or drainage contractor",floor:"Flooring installer",nofloor:"Flooring installer",outb:"Builder or handyman"};
@@ -1990,7 +1991,7 @@ function reviewModel(agentCopy){
   if(!open.some(p=>p.key==="detect"))acts.push("Check that every smoke and carbon monoxide detector works");acts.push("Clear a path to the attic, crawl space, panel and water heater");
   B.push({t:"h2",x:"Do these first"});B.push({t:"checks",x:acts.slice(0,5).map(t=>({t}))});
   if(acts.length>5){B.push({t:"h3",x:"Then"});B.push({t:"checks",x:acts.slice(5).map(t=>({t}))})}
-  const fixTbl=list=>({t:"table",cols:[{h:"Item",w:agentCopy?.28:.34},{h:"Where",w:.16},{h:"Status",w:.16},{h:"Who can fix it",w:agentCopy?.22:.34}].concat(agentCopy?[{h:"Cost range (agent)",w:.18}]:[]),rows:list.map(p=>[p.item,dash(p.where),statusText(p),WHO_FIX[p.key]||"A qualified contractor"].concat(agentCopy?[""]:[]))});
+  const fixTbl=list=>({t:"table",cols:[{h:"Item",w:.28},{h:"Where",w:.16},{h:"Status",w:.16},{h:"Who can fix it",w:.22},{h:"Estimated cost",w:.18}],rows:list.map(p=>[p.item,dash(p.where),statusText(p),WHO_FIX[p.key]||"A qualified contractor",has(p.cost)&&p.cost!=="?"?"$"+commas(String(p.cost)):"$__________"])});
   const hl=open.filter(p=>p.health),ot=open.filter(p=>!p.health);
   B.push({t:"h2",x:"Fix list"});
   if(!open.length)B.push({t:"p",x:"No open items listed."});
