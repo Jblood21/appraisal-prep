@@ -1214,7 +1214,7 @@ function compareModel(){
   B.push({t:"table",cols:[{h:"Home",w:.2},{h:"Possible repairs",w:.1},{h:"Watch",w:.08},{h:"Roof age",w:.1},{h:"Above ground sq ft",w:.13},{h:"Basement sq ft",w:.11},{h:"Kitchen",w:.14},{h:"Baths",w:.14}],rows:hs.map(h=>{const s=homeStats(h),f=h.facts;return[h.addr,s.repair,s.watch,val(f.roofAge),val(f.agFin),val(f.bgFin),L("timeFrame",f.kitchenWhen),L("timeFrame",f.bathWhen)]})});
   return{title:"Comparison",file:"Home-Comparison.pdf",land:true,headL:agentName(),headR:"Comparison",foot:"Your own notes. Not an inspection, appraisal or opinion of value.",foot2:agentLine(),blocks:B}
 }
-const MODELS={packet:()=>packetModel(),review:()=>reviewModel(true),buyer:()=>buyerModel(curHome()),blank:()=>buyerModel(null),compare:()=>compareModel()};
+const MODELS={packet:()=>packetModel(),review:()=>reviewModel(false),buyer:()=>buyerModel(curHome()),blank:()=>buyerModel(null),compare:()=>compareModel()};
 
 /* ---------- HTML renderer (preview and print) ---------- */
 function docHtml(m){
