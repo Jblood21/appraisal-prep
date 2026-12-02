@@ -1483,7 +1483,6 @@ const STEP_FN={
          fld("seller.prop.halfBaths","Half baths",{t:"num",pick:"0-10",why:"Sink and toilet only."}))+
     fld("seller.prop.occupancy","Who lives in the home now",{t:"seg",opts:"occupancy"})+
     fld("seller.prop.reason","What you plan to do with the home",{t:"seg",opts:"reason",opt:1}));
-  if(+P.year&&+P.year<1978)h+=callout("Your home was built before 1978. Peeling paint on a home this old may need special handling, so the Problems step asks about paint.");
   if(full){
     h+=block("More about the home",
       grid(fld("seller.prop.threeQBaths","Three-quarter baths",{t:"num",pick:"0-10",opt:1,why:"A three-quarter bath has a shower, a sink and a toilet, and no tub."}),
@@ -1698,27 +1697,23 @@ function oBtn(doc,label,how,cls){return '<button type="button" class="btn '+(cls
 function sheetsHtml(){
   const ad=S.seller.prop.addr||"Your home";
   const ln='<span class="sl"></span><span class="sl"></span><span class="sl s"></span>';
-  return '<div class="sheets" aria-hidden="true"><div class="sheet s3"><b>Papers checklist</b>'+ln+'</div><div class="sheet s2"><b>Your prep sheet</b>'+ln+'</div><div class="sheet s1"><b>Packet for the appraiser</b><span class="ad">'+esc(ad)+'</span>'+ln+'<span class="sl"></span></div></div>'
+  return '<div class="sheets" aria-hidden="true"><div class="sheet s2"><b>Prep sheet</b>'+ln+'</div><div class="sheet s1"><b>Packet for the appraiser</b><span class="ad">'+esc(ad)+'</span>'+ln+'<span class="sl"></span></div></div>'
 }
 function reviewBody(){
   const sv=S.seller,g=gaps(),sh=sv.share,ag=agentName();
   const probs=probCount(),det=isFull();
   const tile=(n,l)=>'<div class="tile"><b>'+n+'</b><span>'+l+'</span></div>';
   let h='<div class="results"><p class="lab">Your results</p><h2 id="resH" tabindex="-1">'+(g.length?"Your packet is ready, with a few blanks":"Your packet is ready")+'</h2>'+
-   '<p class="lead">Your answers are now a packet your agent can hand to the appraiser, a prep sheet for you, and a list of papers to find. Anything you skipped is marked as not answered.</p>'+
+   '<p class="lead">Your answers are now a packet your agent can hand to the appraiser, and one prep sheet for you and your agent. Anything you skipped is marked as not answered.</p>'+
    '<div class="rs-top">'+sheetsHtml()+'<div class="tiles tiles4">'+tile(sv.kitchens.length,sv.kitchens.length===1?"Kitchen":"Kitchens")+tile(sv.baths.length,sv.baths.length===1?"Bathroom":"Bathrooms")+tile(probs,probs===1?"Problem listed":"Problems listed")+tile(sv.work.length,sv.work.length===1?"Project listed":"Projects listed")+'</div></div>';
   h+='<section class="blk" aria-labelledby="nxH"><h3 id="nxH">What to do next</h3><ol class="nexts">'+
    '<li><div class="nx"><h4>Send the packet to my agent</h4>'+(packetMailOn()?mailPacketHtml():'<p>'+esc(hasAgent()?ag+" gives it to the appraiser.":"Your agent gives it to the appraiser.")+' The button opens an email with the packet ready to attach.</p><div class="rowbtn"><button type="button" class="btn pri" data-act="sendAgent">Send to my agent</button></div>')+'</div></li>'+
-   '<li><div class="nx"><h4>Read your prep sheet</h4><p>It lists what to do before the visit, the papers to find, and notes for your talk about the seller disclosure.</p><div class="rowbtn">'+oBtn("review","Download my prep sheet","pdf")+'</div></div></li>'+
+   '<li><div class="nx"><h4>Read the prep sheet with your agent</h4><p>It lists what to fix first, the papers to find, what to do on visit day, and notes for your talk about the seller disclosure.</p><div class="rowbtn">'+oBtn("review","Download the prep sheet","pdf")+'</div></div></li>'+
    (CFG.showFinancing?'<li><div class="nx"><h4>Ask a lender about financing</h4><p>If you plan to buy, sell or refinance, you can ask for a quick financing check. It is optional.</p><div class="rowbtn"><button type="button" class="btn sec" data-go="fin">Get financing info</button></div></div></li>':'')+
    '</ol></section>';
-  h+='<section class="blk" aria-labelledby="dcH"><h3 id="dcH">Everything you are getting</h3><p class="lab sm">For the appraiser and your agent</p><ul class="docs">'+
-   docRow("Packet for the appraiser","Your answers, your updates and repairs with proof, and a list of papers. It states facts and offers no opinion of value.",oBtn("packet","Preview","preview")+oBtn("packet","Download PDF","pdf")+oBtn("packet","Print","print")+(canShareFiles()?oBtn("packet","Share","share"):""))+
-   docRow("Prep sheet, agent copy","The same prep sheet with room for your agent’s notes.",oBtn("reviewAgent","Download PDF","pdf"))+
-   docRow("Listing prep list","A short to-do list for your agent. It does not go to the appraiser.",oBtn("action","Download PDF","pdf")+oBtn("action","Print","print"))+
-   '</ul><p class="lab sm">For you</p><ul class="docs">'+
-   docRow("Your prep sheet","What to fix first, which papers are missing, and notes for the seller disclosure talk. It is not the legal disclosure form.",oBtn("review","Download PDF","pdf")+oBtn("review","Preview","preview")+oBtn("review","Print","print"))+
-   docRow("Papers checklist and visit day","One list of papers to find and what to do on the day of the visit.",oBtn("checklist","Download PDF","pdf")+oBtn("checklist","Print","print"))+
+  h+='<section class="blk" aria-labelledby="dcH"><h3 id="dcH">Everything you are getting</h3><p class="lab sm">Two documents</p><ul class="docs">'+
+   docRow("Appraiser packet","Your answers, your updates and repairs with proof, and a list of papers. It states facts and offers no opinion of value.",oBtn("packet","Preview","preview")+oBtn("packet","Download PDF","pdf")+oBtn("packet","Print","print")+(canShareFiles()?oBtn("packet","Share","share"):""))+
+   docRow("Prep sheet for you and your agent","What to fix first, papers to find, visit day, and notes for the seller disclosure talk. It is not the legal disclosure form, and it does not go to the appraiser.",oBtn("review","Download PDF","pdf")+oBtn("review","Preview","preview")+oBtn("review","Print","print"))+
    '</ul><p class="why">'+(leadTo()?'<button type="button" class="lnk" data-act="emailAgent">Email my agent a short note</button> (counts only, no details). ':'')+'Give the packet to your lender or the appraisal company when the appraisal is ordered, and ask your loan officer how they want it.</p></section>';
   if(g.length)h+='<section class="blk"><h3>A few things you can still add</h3><ul class="plain golist">'+g.map(x=>'<li><button type="button" class="lnk" data-act="step" data-step="'+x.s+'">'+esc(x.t)+'</button></li>').join("")+'</ul></section>';
   h+='<section class="blk" aria-labelledby="mdH"><h3 id="mdH">Add more detail</h3><p class="why">'+(det?"These extra rooms are open now. Each one makes the packet stronger.":"The packet gets stronger with the roof and systems, the lot, extras like a guest unit, and your papers. Each one is optional, and it opens four more rooms on your plan.")+'</p>'+
@@ -1984,7 +1979,7 @@ function reviewModel(agentCopy){
   const sv=S.seller,P=sv.prop,B=[],probs=problemList(),sh=sv.share;
   const open=probs.filter(p=>p.status!=="fixed");
   const owner=sv.meta.cname||"the owner";
-  B.push({t:"h1",x:agentCopy?"Listing and appraisal prep: agent copy":"Your prep sheet",sub:(addrOf()||"Address not given")+" | "+todayStr()+" | Prepared for "+owner+" by "+agentName()});
+  B.push({t:"h1",x:"Prep sheet",sub:(addrOf()||"Address not given")+" | "+todayStr()+" | Prepared for "+owner+" by "+agentName()});
   /* actions: safety first, then proof, then access */
   const acts=[];
   const actTxt=p=>(p.act||("Fix: "+p.item))+(p.where?" ("+p.where+")":"");
@@ -2009,10 +2004,15 @@ function reviewModel(agentCopy){
   if(sv.sqft.permits==="n"||sv.sqft.permits==="?")gp.push(["Finished space or additions","Permit "+(sv.sqft.permits==="n"?"not pulled":"not sure"),"Ask the city whether a permit was pulled, and if the work was finaled."]);
   if(sv.outb.adu&&sv.adu.permit!=="y")gp.push(["Guest unit (ADU)","Permit or registration not confirmed","Ask the city what is on record for the unit."]);
   B.push(gp.length?{t:"table",cols:[{h:"Item",w:.28},{h:"What is missing",w:.3},{h:"What to ask",w:.42}],rows:gp}:{t:"p",x:"No gaps found in what you entered."});
+  B.push({t:"h2",x:"Papers to find"});
+  B.push({t:"checks",x:DOCS.map(d=>{const x=sv.docs[d.v]||{};return{t:d.l+(x.where?" (kept: "+x.where+")":"")+". Ask: "+d.ask,on:x.have==="have"}})});
+  B.push({t:"p",x:"City and county offices often hold permit records."});
+  const adu=[];if(sv.outb.adu)adu.push({t:"Guest unit: confirm entry, address, meters, rental status and city permit or registration"});if(sv.rental.any==="y")adu.push({t:"Rented space: collect leases and the current rent roll from the seller"});
+  if(adu.length){B.push({t:"h2",x:"Guest unit and rental"});B.push({t:"checks",x:adu})}
   B.push({t:"h2",x:"Square footage check"});
   const sq=sv.sqft;
   B.push({t:"kv",x:[["Your finished above ground",has(sq.ag_fin)?sf(sq.ag_fin)+" sq ft":""],["Your finished below ground",has(sq.bg_fin)?sf(sq.bg_fin)+" sq ft":""],["Source",L("areaSource",sq.source)]]});
-  B.push({t:"p",x:"If the listing or county record shows a different number, note the difference and where each number came from. "+(agentCopy?"Agent: record the MLS or county number here: ______________":"")});
+  B.push({t:"p",x:"If the listing or county record shows a different number, note the difference and where each number came from. "+"Agent: record the MLS or county number here: ______________"});
   B.push({t:"h2",x:"Questions an appraiser may ask"});
   const qs=["Which rooms are below ground, and how high are the ceilings?","When was each kitchen and bathroom last updated, and is there a receipt or permit?"];
   if(sv.rental.any==="y"||sv.outb.adu)qs.push("Is the guest or rented unit occupied, and under what lease?");
@@ -2020,6 +2020,10 @@ function reviewModel(agentCopy){
   B.push({t:"checks",x:qs.map(t=>({t}))});
   B.push({t:"h2",x:"Day of the visit"});
   B.push({t:"checks",x:[{t:"Unlock gates, outbuildings and the attic hatch"},{t:"Turn on utilities and pilot lights"},{t:"Put away pets or plan for them"},{t:"Be reachable by phone"},{t:"Answer questions about the home. Leave price and neighborhood talk out of it."}]});
+  B.push({t:"h2",x:"Dates"});B.push({t:"kv",x:[["Appraisal visit",sv.meta.inspect||"______________"],["Listing date","______________"],["Seller disclosure deadline (from the contract)","______________"]],cols:1});
+  B.push({t:"h2",x:"Next conversation with the seller"});
+  B.push({t:"checks",x:[{t:"Walk through the open items and who will fix each one"},{t:"Agree which papers the seller will find by what date"},{t:"Explain that the seller disclosure is a separate form completed with the broker or an attorney"},{t:"Send the packet through the lender or appraisal company channel when the appraisal is ordered"}]});
+  B.push({t:"p",x:"Give the appraiser facts about the property. Do not select comparable sales, suggest adjustments or hint at a needed value. Notes: ______________________________________________"});
   B.push({t:"pb"});
   /* page 3: seller-disclosure-prep worksheet */
   B.push({t:"h1",x:"Notes for your seller disclosure conversation",sub:"A worksheet, not the legal form"});
@@ -2040,36 +2044,7 @@ function reviewModel(agentCopy){
   B.push({t:"table",cols:[{h:"Topic",w:.25},{h:"What you already told us",w:.3},{h:"Your notes",w:.45}],rows:rows.map(r=>[r[0],r[1],r[2]+"\n\n"]),tall:true});
   B.push({t:"p",x:"This worksheet is not a legal disclosure. Ask your agent or attorney which form applies to your sale."});
   if(agentCopy){B.push({t:"box",x:"Agent only: confirm the current Utah Realtors disclosure form revision and the current Utah Real Estate Purchase Contract version with your managing broker before relying on this topic list. The tool's review could not confirm them."});B.push({t:"h2",x:"Agent notes"});B.push({t:"p",x:"\n\n\n\n"})}
-  return{title:agentCopy?"Review sheet, agent copy":"Review sheet",file:(agentCopy?"Prep-Sheet-Agent-":"Prep-Sheet-")+slug(P.addr)+".pdf",headL:agentName()+(CFG.brokerage?" | "+CFG.brokerage:""),headR:addrOf(),foot:"Prepared from the owner's own answers. Not an appraisal, inspection, legal advice or an opinion of value.",foot2:agentLine(),blocks:B}
-}
-function checklistModel(){
-  const sv=S.seller,B=[];
-  B.push({t:"h1",x:"Papers to find, and the day of the visit",sub:addrOf()});
-  B.push({t:"h2",x:"Papers"});
-  B.push({t:"checks",x:DOCS.map(d=>{const x=sv.docs[d.v]||{};return{t:d.l+(x.where?" (kept: "+x.where+")":"")+". Ask: "+d.ask,on:x.have==="have"}})});
-  B.push({t:"p",x:"City and county offices often hold permit records."});
-  B.push({t:"h2",x:"Day of the visit"});
-  B.push({t:"checks",x:[{t:"Unlock gates and outbuildings"},{t:"Clear access to the attic, crawl space, utility room and electrical panel"},{t:"Turn on utilities and pilot lights"},{t:"Replace dead detector batteries and burned-out bulbs"},{t:"Put away pets or plan for them"},{t:"Hand over the packet and stay reachable by phone"},{t:"Plan for a longer visit, since there are more photos"}]});
-  B.push({t:"box",x:"Answer the appraiser's questions about the home. Leave pricing and neighborhood talk out of it."});
-  return{title:"Papers checklist",file:"Papers-Checklist-"+slug(sv.prop.addr)+".pdf",headL:agentName(),headR:addrOf(),foot:"Not an appraisal, inspection, legal advice or an opinion of value.",foot2:agentLine(),blocks:B}
-}
-function actionModel(){
-  const sv=S.seller,B=[],probs=problemList(),open=probs.filter(p=>p.status!=="fixed"),P=sv.prop;
-  B.push({t:"h1",x:"Listing prep list",sub:(addrOf()||"Address not given")+" | For the listing agent only. Not for the appraiser."});
-  B.push({t:"h2",x:"Top fixes to talk through"});
-  B.push({t:"checks",x:(open.length?open.slice(0,6).map(p=>({t:p.item+(p.where?" ("+p.where+")":"")+" - "+statusText(p)})):[{t:"No open items listed. Confirm with the seller."}])});
-  B.push({t:"h2",x:"Paper gaps"});
-  const gp=sv.work.filter(w=>!proofHas(w.proof)||(w.proof&&w.proof.permit==="n")).map(w=>({t:(w.item||"Project")+(w.year&&w.year!=="?"?" "+w.year:"")+": get the permit, receipt or photos"}));
-  if(sv.sqft.permits!=="y")gp.push({t:"Finished space or additions: ask the seller for permit and final inspection, or check the city record"});
-  B.push({t:"checks",x:gp.length?gp:[{t:"No gaps in what the seller entered."}]});
-  B.push({t:"h2",x:"Match the numbers"});
-  B.push({t:"checks",x:[{t:"Compare finished above ground ("+(dash(sv.sqft.ag_fin)||"not given")+") and below ground ("+(dash(sv.sqft.bg_fin)||"not given")+") with the MLS entry and county record"},{t:"Compare bedrooms ("+(dash(P.beds)||"not given")+") with the listing. Rooms below ground need an exit window to count as bedrooms"},{t:"Note where each number came from"}]});
-  const adu=[];if(sv.outb.adu)adu.push({t:"Guest unit: confirm entry, address, meters, rental status and city permit or registration"});if(sv.rental.any==="y")adu.push({t:"Rented space: collect leases and the current rent roll from the seller"});if(sv.outb.adu||sv.rental.any==="y"){B.push({t:"h2",x:"Guest unit and rental"});B.push({t:"checks",x:adu})}
-  B.push({t:"h2",x:"Dates"});B.push({t:"kv",x:[["Appraisal visit",sv.meta.inspect||"______________"],["Listing date","______________"],["Seller disclosure deadline (from the contract)","______________"]],cols:1});
-  B.push({t:"h2",x:"Next conversation with the seller"});
-  B.push({t:"checks",x:[{t:"Walk through the open items and who will fix each one"},{t:"Agree which papers the seller will find by what date"},{t:"Explain that the seller disclosure is a separate form completed with the broker or an attorney"},{t:"Send the packet through the lender or appraisal company channel when the appraisal is ordered"}]});
-  B.push({t:"p",x:"Give the appraiser facts about the property. Do not select comparable sales, suggest adjustments or hint at a needed value. Notes: ______________________________________________"});
-  return{title:"Listing prep list",file:"Listing-Prep-"+slug(P.addr)+".pdf",headL:agentName()+(CFG.brokerage?" | "+CFG.brokerage:""),headR:addrOf(),foot:"Internal working list. Not shared with the appraiser.",foot2:agentLine(),blocks:B}
+  return{title:"Prep sheet",file:"Prep-Sheet-"+slug(P.addr)+".pdf",headL:agentName()+(CFG.brokerage?" | "+CFG.brokerage:""),headR:addrOf(),foot:"Prepared from the owner's own answers. Not an appraisal, inspection, legal advice or an opinion of value.",foot2:agentLine(),blocks:B}
 }
 function buyerModel(h){
   const B=[];
@@ -2098,7 +2073,7 @@ function compareModel(){
   B.push({t:"table",cols:[{h:"Home",w:.2},{h:"Possible repairs",w:.1},{h:"Watch",w:.08},{h:"Roof age",w:.1},{h:"Above ground sq ft",w:.13},{h:"Basement sq ft",w:.11},{h:"Kitchen",w:.14},{h:"Baths",w:.14}],rows:hs.map(h=>{const s=homeStats(h),f=h.facts;return[h.addr,s.repair,s.watch,val(f.roofAge),val(f.agFin),val(f.bgFin),L("timeFrame",f.kitchenWhen),L("timeFrame",f.bathWhen)]})});
   return{title:"Comparison",file:"Home-Comparison.pdf",land:true,headL:agentName(),headR:"Comparison",foot:"Your own notes. Not an inspection, appraisal or opinion of value.",foot2:agentLine(),blocks:B}
 }
-const MODELS={packet:()=>packetModel(),review:()=>reviewModel(false),reviewAgent:()=>reviewModel(true),checklist:()=>checklistModel(),action:()=>actionModel(),buyer:()=>buyerModel(curHome()),blank:()=>buyerModel(null),compare:()=>compareModel()};
+const MODELS={packet:()=>packetModel(),review:()=>reviewModel(true),buyer:()=>buyerModel(curHome()),blank:()=>buyerModel(null),compare:()=>compareModel()};
 
 /* ---------- HTML renderer (preview and print) ---------- */
 function docHtml(m){
@@ -2398,7 +2373,7 @@ const CRM_MAP={
  "seller.prop.addr":["no","stays on the device"],"seller.prop.city":["no","stays on the device"],
  "seller.prop.state":["no","stays on the device"],"seller.prop.zip":["no","stays on the device"]
 };
-const OUT_MAP=[[/^seller\.(meta\.access|meta\.order|meta\.appraiser|meta\.inspect)/,"Appraiser packet (cover or access)"],[/^seller\.docs/,"Packet index, checklist"],[/^seller\.(quick|issues)/,"Packet, review sheet, listing prep list"],[/^seller\.work/,"Packet, review sheet"],[/^seller\.prop\.(hoa|special)/,"Packet, disclosure worksheet"],[/^seller\.site/,"Packet, disclosure worksheet"],[/^seller\./,"Packet"],[/^buyer\./,"Buyer walkthrough report"],[/^ui\.af/,"Link and settings only"],[/^ui\.fin/,"Financing request only"]];
+const OUT_MAP=[[/^seller\.(meta\.access|meta\.order|meta\.appraiser|meta\.inspect)/,"Appraiser packet (cover or access)"],[/^seller\.docs/,"Packet index, checklist"],[/^seller\.(quick|issues)/,"Packet, prep sheet"],[/^seller\.work/,"Packet, review sheet"],[/^seller\.prop\.(hoa|special)/,"Packet, disclosure worksheet"],[/^seller\.site/,"Packet, disclosure worksheet"],[/^seller\./,"Packet"],[/^buyer\./,"Buyer walkthrough report"],[/^ui\.af/,"Link and settings only"],[/^ui\.fin/,"Financing request only"]];
 function FIELD_MAP(){
   const out=[];
   Object.keys(REG).sort().forEach(k=>{const r=REG[k],c=CRM_MAP[k];
