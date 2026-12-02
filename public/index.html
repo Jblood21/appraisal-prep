@@ -178,6 +178,10 @@ html{-webkit-text-size-adjust:100%}body{margin:0;background:#fff}
 .lrg-appraisal .g{display:grid;grid-template-columns:1fr;gap:0 var(--sp-4)}
 @media (min-width:600px){.lrg-appraisal .g{grid-template-columns:repeat(2,1fr)}}
 .lrg-appraisal .f{margin:0 0 var(--sp-4);min-width:0}
+.lrg-appraisal .g.g3,.lrg-appraisal .g.g4{grid-template-columns:1fr}
+@media (min-width:600px){.lrg-appraisal .g.g3{grid-template-columns:2fr 1fr 1fr}.lrg-appraisal .g.g4{grid-template-columns:repeat(4,1fr)}}
+.lrg-appraisal .g>.f{display:flex;flex-direction:column}
+.lrg-appraisal .g>.f>.inl,.lrg-appraisal .g>.f>select,.lrg-appraisal .g>.f>textarea{margin-top:auto}
 .lrg-appraisal .lb,.lrg-appraisal legend{display:block;font-weight:700;margin-bottom:var(--sp-1);padding:0}
 .lrg-appraisal .opt{font-weight:400;color:var(--lrg-ink-2);font-size:var(--fs-small)}
 .lrg-appraisal fieldset.grp{border:0;margin:0;padding:0;min-width:0}
@@ -1180,12 +1184,23 @@ function fieldShell(p,label,inner,o,legend){
    '<div class="soft" id="'+id+'_w" role="status"></div></div>';
 }
 const REG={};let CURSTEP="";
+const STATES=[["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"],["CA","California"],["CO","Colorado"],["CT","Connecticut"],["DE","Delaware"],["DC","District of Columbia"],["FL","Florida"],["GA","Georgia"],["HI","Hawaii"],["ID","Idaho"],["IL","Illinois"],["IN","Indiana"],["IA","Iowa"],["KS","Kansas"],["KY","Kentucky"],["LA","Louisiana"],["ME","Maine"],["MD","Maryland"],["MA","Massachusetts"],["MI","Michigan"],["MN","Minnesota"],["MS","Mississippi"],["MO","Missouri"],["MT","Montana"],["NE","Nebraska"],["NV","Nevada"],["NH","New Hampshire"],["NJ","New Jersey"],["NM","New Mexico"],["NY","New York"],["NC","North Carolina"],["ND","North Dakota"],["OH","Ohio"],["OK","Oklahoma"],["OR","Oregon"],["PA","Pennsylvania"],["RI","Rhode Island"],["SC","South Carolina"],["SD","South Dakota"],["TN","Tennessee"],["TX","Texas"],["UT","Utah"],["VT","Vermont"],["VA","Virginia"],["WA","Washington"],["WV","West Virginia"],["WI","Wisconsin"],["WY","Wyoming"]];
+/* number boxes that read better as a list: pick:"year", pick:"state" or pick:"0-10" */
+function pickOpts(k){
+  if(k==="year"){const a=[];for(let y=nowYear();y>=1850;y--)a.push({v:String(y),l:String(y)});return a}
+  if(k==="state")return STATES.map(x=>({v:x[0],l:x[1]}));
+  const m=/^(\d+)-(\d+)$/.exec(k)||[0,0,0],a=[];for(let n=+m[1];n<=+m[2];n++)a.push({v:String(n),l:String(n)});return a
+}
 function fld(p,label,o){
-  o=o||{};try{REG[p.replace(/\.\d+(?=\.|$)/g,".*")]={label:label,t:o.t||"text",opts:Array.isArray(o.opts)?"inline":o.opts||(o.t==="ynu"||o.t==="yn"?"yn":null),step:CURSTEP||(S.ui.view||"")}}catch(e){}const v=getP(S,p),id=idOf(p),rr=o.rr?' data-rr="1"':'',desc=o.why?' aria-describedby="'+id+'_h"':'';
+  o=o||{};
+  if(o.pick&&(o.t||"text")!=="sel"){
+    const q=Object.assign({},o),orig=o.t||"text";q.t="sel";q.opts=pickOpts(o.pick);if(!o.dk)q.nosure=false;delete q.dk;delete q.pick;delete q.unit;delete q.kind;delete q.comma;delete q.im;delete q.ek;
+    const html=fld(p,label,q);try{const k=p.replace(/\.\d+(?=\.|$)/g,".*");if(REG[k])REG[k].t=orig}catch(e){}return html
+  }try{REG[p.replace(/\.\d+(?=\.|$)/g,".*")]={label:label,t:o.t||"text",opts:Array.isArray(o.opts)?"inline":o.opts||(o.t==="ynu"||o.t==="yn"?"yn":null),step:CURSTEP||(S.ui.view||"")}}catch(e){}const v=getP(S,p),id=idOf(p),rr=o.rr?' data-rr="1"':'',desc=o.why?' aria-describedby="'+id+'_h"':'';
   const t=o.t||"text";let inner="";
   if(t==="sel"){
     const opts=optsOf(o);
-    inner='<select id="'+id+'" data-p="'+esc(p)+'"'+rr+desc+'><option value="">Choose</option>'+opts.map(x=>'<option value="'+esc(x.v)+'"'+(v===x.v?" selected":"")+'>'+esc(x.l||x.v)+'</option>').join("")+(o.nosure===false?"":'<option value="?"'+(v==="?"?" selected":"")+'>Not sure</option>')+'</select>';
+    inner='<select id="'+id+'" data-p="'+esc(p)+'"'+rr+desc+'><option value="">Choose</option>'+opts.map(x=>'<option value="'+esc(x.v)+'"'+(v!=null&&String(v)===String(x.v)?" selected":"")+'>'+esc(x.l||x.v)+'</option>').join("")+(o.nosure===false?"":'<option value="?"'+(v==="?"?" selected":"")+'>Not sure</option>')+'</select>';
     return fieldShell(p,label,inner,o,false);
   }
   if(t==="seg"||t==="ynu"||t==="yn"){
@@ -1209,6 +1224,8 @@ function fld(p,label,o){
   return fieldShell(p,label,inner,o,false);
 }
 const grid=(...f)=>'<div class="g">'+f.join("")+'</div>';
+const grid3=(...f)=>'<div class="g g3">'+f.join("")+'</div>';
+const grid4=(...f)=>'<div class="g g4">'+f.join("")+'</div>';
 function callout(t,kind){return '<div class="callout '+(kind||"")+'" role="note">'+t+'</div>'}
 function block(title,body,why){return '<section class="blk"><h3>'+esc(title)+'</h3>'+(why?'<p class="why">'+esc(why)+'</p>':'')+body+'</section>'}
 
@@ -1453,19 +1470,19 @@ const STEP_FN={
   const P=S.seller.prop,full=isFull();
   let h=block("Address",
     fld("seller.prop.addr","Street address",{am:"street-address",ek:"next",max:100})+
-    grid(fld("seller.prop.city","City",{am:"address-level2",max:60}),fld("seller.prop.state","State",{am:"address-level1",max:2}),fld("seller.prop.zip","ZIP code",{t:"num",kind:"zip",am:"postal-code",im:"numeric"})))+
+    grid3(fld("seller.prop.city","City",{am:"address-level2",max:60}),fld("seller.prop.state","State",{am:"address-level1",pick:"state",nosure:false}),fld("seller.prop.zip","ZIP code",{t:"num",kind:"zip",am:"postal-code",im:"numeric"})))+
    block("About the home",
     fld("seller.prop.type","Type of home",{t:"seg",opts:"propType",rr:1,unsure:1}).replace('class="seg"','class="seg wrap"')+
-    grid(fld("seller.prop.year","Year built",{t:"num",kind:"year",dk:1,why:"Homes built before 1978 get a question about paint."}),
-         fld("seller.prop.beds","Bedrooms",{t:"num",dk:1}),
-         fld("seller.prop.fullBaths","Full baths",{t:"num",why:"A full bath has a tub or shower, a sink and a toilet."}),
-         fld("seller.prop.halfBaths","Half baths",{t:"num",why:"A half bath has a sink and a toilet only."}))+
+    grid4(fld("seller.prop.year","Year built",{t:"num",pick:"year",dk:1}),
+         fld("seller.prop.beds","Bedrooms",{t:"num",pick:"0-12",dk:1}),
+         fld("seller.prop.fullBaths","Full baths",{t:"num",pick:"0-10",why:"Tub or shower, sink and toilet."}),
+         fld("seller.prop.halfBaths","Half baths",{t:"num",pick:"0-10",why:"Sink and toilet only."}))+
     fld("seller.prop.occupancy","Who lives in the home now",{t:"seg",opts:"occupancy"})+
     fld("seller.prop.reason","What you plan to do with the home",{t:"seg",opts:"reason",opt:1}));
   if(+P.year&&+P.year<1978)h+=callout("Your home was built before 1978. Peeling paint on a home this old may need special handling, so the Problems step asks about paint.");
   if(full){
     h+=block("More about the home",
-      grid(fld("seller.prop.threeQBaths","Three-quarter baths",{t:"num",opt:1,why:"A three-quarter bath has a shower, a sink and a toilet, and no tub."}),
+      grid(fld("seller.prop.threeQBaths","Three-quarter baths",{t:"num",pick:"0-10",opt:1,why:"A three-quarter bath has a shower, a sink and a toilet, and no tub."}),
            fld("seller.prop.levels","Number of levels",{t:"sel",opts:"levels",opt:1}),fld("seller.prop.lot","Lot size",{ph:"Acres or square feet",opt:1,dk:1,max:30}))+
       ((+P.year>=nowYear()-1)?fld("seller.prop.newBuild","Was the home built within the last year and never lived in?",{t:"ynu",why:"A brand-new home counts as fully updated."}):"")+
       fld("seller.prop.hoaAny","Is there an HOA?",{t:"ynu",rr:1})+
@@ -1536,25 +1553,25 @@ const STEP_FN={
  areas(){
   const sv=S.seller,sy="seller.sys.",P=sv.prop,t=(sv.parking&&sv.parking.types)||{},gar=!!(t.att||t.built||t.det),g=sv.garage||{},bd=sv.beds||{};
   const sum=(+bd.main||0)+(+bd.upper||0)+(+bd.below||0),tot=+P.beds||0,mism=(has(bd.main)||has(bd.upper)||has(bd.below))&&tot&&sum!==tot;
-  return block("Roof",grid(fld(sy+"roof.mat","Material",{t:"sel",opts:"roofMat"}),fld(sy+"roof.band","About how old is the roof?",{t:"sel",opts:"roofAge",rr:1,why:"The report asks when the roof was last replaced, in four ranges."}),fld(sy+"roof.year","Year it was last replaced",{t:"num",kind:"year",dk:1,opt:1,why:"A year, or your best guess, helps."}),fld(sy+"roof.cond","Condition today",{t:"sel",opts:"condition"}),fld(sy+"roof.leak","Any leaks?",{t:"ynu"})))+
+  return block("Roof",grid(fld(sy+"roof.mat","Material",{t:"sel",opts:"roofMat"}),fld(sy+"roof.band","About how old is the roof?",{t:"sel",opts:"roofAge",rr:1,why:"The report asks when the roof was last replaced, in four ranges."}),fld(sy+"roof.year","Year it was last replaced",{t:"num",pick:"year",dk:1,opt:1,why:"A year, or your best guess, helps."}),fld(sy+"roof.cond","Condition today",{t:"sel",opts:"condition"}),fld(sy+"roof.leak","Any leaks?",{t:"ynu"})))+
    block("Garage and parking",fld("seller.parking.types","What does the home have?",{t:"chips",opts:"parking",opt:1,rr:1})+
-    (gar?grid(fld("seller.garage.spaces","Garage spaces",{t:"num",dk:1}),fld("seller.garage.sqft","Garage size",{t:"num",unit:"sq ft",dk:1,comma:1,opt:1}),fld("seller.garage.cond","Garage condition today",{t:"sel",opts:"condition"}))+
+    (gar?grid(fld("seller.garage.spaces","Garage spaces",{t:"num",pick:"0-8",dk:1}),fld("seller.garage.sqft","Garage size",{t:"num",unit:"sq ft",dk:1,comma:1,opt:1}),fld("seller.garage.cond","Garage condition today",{t:"sel",opts:"condition"}))+
      fld("seller.garage.dmg","Any damage or problems with the garage, such as the door, floor, roof or walls?",{t:"ynu",rr:1})+(g.dmg==="y"?fld("seller.garage.dmgNote","What is it?",{max:100,ph:"Cracked floor slab near the door"}):"")+
-     fld("seller.garage.conv","Was any part of the garage turned into living space?",{t:"ynu",rr:1})+(g.conv==="y"?grid(fld("seller.garage.convYear","Year it was converted",{t:"num",kind:"year",dk:1,opt:1}),fld("seller.garage.convPermit","Permit",{t:"sel",opts:"permit",opt:1})):""):"")+
-    grid(fld("seller.parking.drive","Driveway spaces",{t:"num",dk:1,opt:1}),fld("seller.parking.surface","Driveway surface",{t:"sel",opts:"driveSurface",opt:1}))+
+     fld("seller.garage.conv","Was any part of the garage turned into living space?",{t:"ynu",rr:1})+(g.conv==="y"?grid(fld("seller.garage.convYear","Year it was converted",{t:"num",pick:"year",dk:1,opt:1}),fld("seller.garage.convPermit","Permit",{t:"sel",opts:"permit",opt:1})):""):"")+
+    grid(fld("seller.parking.drive","Driveway spaces",{t:"num",pick:"0-10",dk:1,opt:1}),fld("seller.parking.surface","Driveway surface",{t:"sel",opts:"driveSurface",opt:1}))+
     fld("seller.parking.detail","Anything else about parking",{opt:1,max:80,ph:"RV pad on the side"}))+
-   block("Bedrooms on each level",'<p class="why">'+(tot?"You gave "+esc(String(tot))+" bedrooms on the Your home step. ":"")+"The report lists bedrooms level by level. Count only rooms used as bedrooms.</p>"+grid(fld("seller.beds.main","Main level",{t:"num",dk:1}),fld("seller.beds.upper","Upper levels",{t:"num",dk:1}),fld("seller.beds.below","Below ground",{t:"num",dk:1}))+(mism?callout("These add up to "+sum+", and the Your home step says "+tot+". Fix either number."):""))+
+   block("Bedrooms on each level",'<p class="why">'+(tot?"You gave "+esc(String(tot))+" bedrooms on the Your home step. ":"")+"The report lists bedrooms level by level. Count only rooms used as bedrooms.</p>"+grid(fld("seller.beds.main","Main level",{t:"num",pick:"0-10",dk:1}),fld("seller.beds.upper","Upper levels",{t:"num",pick:"0-10",dk:1}),fld("seller.beds.below","Below ground",{t:"num",pick:"0-10",dk:1}))+(mism?callout("These add up to "+sum+", and the Your home step says "+tot+". Fix either number."):""))+
    block("Floors, walls and ceilings",
     fld("seller.flooringStatus","How much of the flooring has been replaced overall?",{t:"sel",opts:"updateOverall",opt:1})+
     fld("seller.floorTypes","Floor types in the home",{t:"chips",opts:"floors",opt:1,rr:1})+
-    OPTIONS.floors.filter(f=>(sv.floorTypes||{})[f.v]).map(f=>'<div class="sub"><strong>'+esc(f.l)+'</strong>'+grid(fld("seller.floors."+f.v+".where","Where in the home",{opt:1,max:60,ph:"All bedrooms and hallways"}),fld("seller.floors."+f.v+".cond","Condition today",{t:"sel",opts:"condFin"}),fld("seller.floors."+f.v+".year","Year installed",{t:"num",kind:"year",dk:1,opt:1}))+'</div>').join("")+
+    OPTIONS.floors.filter(f=>(sv.floorTypes||{})[f.v]).map(f=>'<div class="sub"><strong>'+esc(f.l)+'</strong>'+grid(fld("seller.floors."+f.v+".where","Where in the home",{opt:1,max:60,ph:"All bedrooms and hallways"}),fld("seller.floors."+f.v+".cond","Condition today",{t:"sel",opts:"condFin"}),fld("seller.floors."+f.v+".year","Year installed",{t:"num",pick:"year",dk:1,opt:1}))+'</div>').join("")+
     grid(fld(sy+"wc.cond","Walls and ceilings, condition today",{t:"sel",opts:"condFin"}),fld(sy+"wc.when","Last painted or repaired",{t:"sel",opts:"timeFrame",opt:1})))
  },
  sys(){
   const sy="seller.sys.";
   const cd=(p)=>fld(p,"Condition today",{t:"sel",opts:"condition"});
-  return block("Outside walls, windows and foundation",grid(fld(sy+"walls.mat","Wall material",{t:"sel",opts:"wallMat"}),cd(sy+"walls.cond"),fld(sy+"win.type","Window type",{t:"sel",opts:"winType"}),cd(sy+"win.cond"),fld(sy+"win.year","Year the windows were replaced",{t:"num",kind:"year",dk:1,opt:1}),fld(sy+"found.type","Foundation",{t:"sel",opts:"foundType"}),cd(sy+"found.cond"),fld(sy+"found.issue","Any cracks or water coming in that you know about?",{t:"ynu"})))+
-   block("Heating, cooling and water",grid(fld(sy+"hvac.heat","Heating",{t:"sel",opts:"heat"}),fld(sy+"hvac.cool","Cooling",{t:"sel",opts:"cool"}),fld(sy+"hvac.year","Year installed",{t:"num",kind:"year",dk:1,opt:1}),fld(sy+"wh.type","Water heater",{t:"sel",opts:"whType"}),fld(sy+"wh.year","Year the water heater was installed",{t:"num",kind:"year",dk:1,opt:1})))+
+  return block("Outside walls, windows and foundation",grid(fld(sy+"walls.mat","Wall material",{t:"sel",opts:"wallMat"}),cd(sy+"walls.cond"),fld(sy+"win.type","Window type",{t:"sel",opts:"winType"}),cd(sy+"win.cond"),fld(sy+"win.year","Year the windows were replaced",{t:"num",pick:"year",dk:1,opt:1}),fld(sy+"found.type","Foundation",{t:"sel",opts:"foundType"}),cd(sy+"found.cond"),fld(sy+"found.issue","Any cracks or water coming in that you know about?",{t:"ynu"})))+
+   block("Heating, cooling and water",grid(fld(sy+"hvac.heat","Heating",{t:"sel",opts:"heat"}),fld(sy+"hvac.cool","Cooling",{t:"sel",opts:"cool"}),fld(sy+"hvac.year","Year installed",{t:"num",pick:"year",dk:1,opt:1}),fld(sy+"wh.type","Water heater",{t:"sel",opts:"whType"}),fld(sy+"wh.year","Year the water heater was installed",{t:"num",pick:"year",dk:1,opt:1})))+
    block("Electrical and plumbing",grid(fld(sy+"elec.amps","Electrical panel size",{t:"sel",opts:"amps",why:"It is printed on the panel door or the main breaker."}),fld(sy+"elec.updated","Has the panel or wiring been updated?",{t:"ynu"}),fld(sy+"plumb.mat","Supply pipes",{t:"sel",opts:"plumbMat"}))+
      fld("seller.hazards","Do you know of any of these in the home?",{t:"chips",opts:"hazards",opt:1,why:"Tick only what you know. Leave it blank if you are not sure."}))
  },
@@ -1603,7 +1620,7 @@ function tilesHtml(){
 function rentalRows(){
   const rows=S.seller.rental.rows;
   return rows.map((r,i)=>{const b="seller.rental.rows."+i;return rowCard(r.unit||"Unit",i,"seller.rental.rows",grid(
-    fld(b+".unit","Unit",{max:40}),fld(b+".beds","Bedrooms",{t:"num",opt:1}),fld(b+".baths","Baths",{t:"num",opt:1}),fld(b+".rent","Monthly rent",{t:"num",unit:"$",opt:1,comma:1}),
+    fld(b+".unit","Unit",{max:40}),fld(b+".beds","Bedrooms",{t:"num",pick:"0-10",opt:1}),fld(b+".baths","Baths",{t:"num",pick:"0-10",opt:1}),fld(b+".rent","Monthly rent",{t:"num",unit:"$",opt:1,comma:1}),
     fld(b+".status","Status",{t:"sel",opts:"rentStatus"}),fld(b+".leaseStart","Lease start",{opt:1,ph:"Month and year",max:20}),fld(b+".leaseEnd","Lease end",{opt:1,ph:"Month and year",max:20}),fld(b+".util","Who pays utilities",{t:"sel",opts:"rentUtil",opt:1}),
     fld(b+".concess","Any rent discounts?",{t:"ynu",opt:1}),fld(b+".furn","Is it furnished?",{t:"ynu",opt:1})))}).join("")+
    '<button type="button" class="btn sec add" data-add="seller.rental.rows">Add a unit</button>'+
@@ -1636,7 +1653,7 @@ function issueFields(b,x){
 }
 function workFields(b,x){
   return fld(b+".kind","What kind of work",{t:"seg",opts:"workKind"})+
-   grid(fld(b+".item","What it was",{t:"sel",opts:OPTIONS.workItems.map(w=>({v:w.v,l:w.v})),nosure:false}),fld(b+".year","Year",{t:"num",kind:"year",dk:1}))+
+   grid(fld(b+".item","What it was",{t:"sel",opts:OPTIONS.workItems.map(w=>({v:w.v,l:w.v})),nosure:false}),fld(b+".year","Year",{t:"num",pick:"year",dk:1}))+
    fld(b+".what","What was done",{t:"ta",rows:2,opt:1,ph:"A fact, like: tear-off and new asphalt shingles"})+
    fld(b+".cost","Cost",{t:"num",unit:"$",opt:1,comma:1,why:"Optional. It prints only if you choose to include dollar amounts."})+
    proofBlock(b+".proof",!isFull())
@@ -1648,7 +1665,7 @@ function inspFields(b){
 function aduFields(){
   const b="seller.adu";
   return '<div class="sub"><strong>Guest house or apartment (ADU)</strong>'+grid(
-    fld(b+".sqft","Size",{t:"num",unit:"sq ft",dk:1,comma:1}),fld(b+".beds","Bedrooms",{t:"num"}),fld(b+".baths","Baths",{t:"num"}),fld(b+".kitchen","Does it have its own kitchen?",{t:"seg",opts:"yn"}),
+    fld(b+".sqft","Size",{t:"num",unit:"sq ft",dk:1,comma:1}),fld(b+".beds","Bedrooms",{t:"num",pick:"0-10"}),fld(b+".baths","Baths",{t:"num",pick:"0-10"}),fld(b+".kitchen","Does it have its own kitchen?",{t:"seg",opts:"yn"}),
     fld(b+".entry","How do you get in?",{t:"sel",opts:"aduEntry"}),fld(b+".addr","Does it have its own mailing address?",{t:"ynu"}),
     fld(b+".meters","Does it have its own meters?",{t:"ynu"}),fld(b+".rented","Is it rented?",{t:"ynu"}),
     fld(b+".permit","Does it have a city permit or registration?",{t:"ynu",rr:1,why:"This paper shows the city approved the unit."}),
@@ -1808,7 +1825,7 @@ function buyerCheck(h){
   const last=ri===BUY_ROOMS.length-1,st=homeStats(h);
   let body;
   if(room==="facts"){
-    body=block("Numbers to ask the seller",grid(BUY_FACTS.map(f=>fld(b+".facts."+f[0],f[1],{t:"num",dk:1,opt:1})).join("")+fld(b+".facts.winYear","Year the windows were replaced",{t:"num",kind:"year",dk:1,opt:1})+fld(b+".facts.kitchenWhen","When the kitchen was last updated",{t:"sel",opts:"timeFrame",opt:1})+fld(b+".facts.bathWhen","When the bathrooms were last updated",{t:"sel",opts:"timeFrame",opt:1})+fld(b+".facts.solar","Does it have solar panels?",{t:"ynu",opt:1})+fld(b+".facts.adu","Is there a guest house or ADU?",{t:"ynu",opt:1})),"Ask the seller, or read the labels on the equipment. The appraiser will ask for the same facts.")+
+    body=block("Numbers to ask the seller",grid(BUY_FACTS.map(f=>fld(b+".facts."+f[0],f[1],{t:"num",dk:1,opt:1})).join("")+fld(b+".facts.winYear","Year the windows were replaced",{t:"num",pick:"year",dk:1,opt:1})+fld(b+".facts.kitchenWhen","When the kitchen was last updated",{t:"sel",opts:"timeFrame",opt:1})+fld(b+".facts.bathWhen","When the bathrooms were last updated",{t:"sel",opts:"timeFrame",opt:1})+fld(b+".facts.solar","Does it have solar panels?",{t:"ynu",opt:1})+fld(b+".facts.adu","Is there a guest house or ADU?",{t:"ynu",opt:1})),"Ask the seller, or read the labels on the equipment. The appraiser will ask for the same facts.")+
      block("Your notes",fld(b+".notes","Notes",{t:"ta",rows:3,opt:1,max:800,ph:"What stood out, in your own words"}));
   }else{
     const s=BUY_SECTIONS.find(x=>x.id===room);
