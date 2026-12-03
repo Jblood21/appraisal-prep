@@ -128,7 +128,7 @@ const shell = (inner, bg) => `<!doctype html><html lang="en"><head><meta charset
 
 /* ---------- appraisal packet: agent branding only (LRG look) ---------- */
 const APPRAISAL_INTRO = "Your packet is attached as a PDF. It holds the facts you entered about your home and a list of the papers to find before the appraiser visits.";
-const APPRAISAL_STEPS = ["Read the packet and fix anything that looks wrong.", "Find the papers it lists.", "Give the packet to your lender or the appraisal company when the appraisal is ordered, and ask how they want it."];
+const APPRAISAL_STEPS = ["Read the packet and fix anything that looks wrong.", "Find the papers it lists.", "Send a copy of the packet to your lender when the appraisal is ordered."];
 const appraisalFoot = () => "The attached PDF reports information you entered, shared through your agent. It has not been independently verified. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. All information should be independently verified.";
 const firstOf = c => String(c.first || "").split(/\s+/)[0] || "there";
 function appraisalHtml({ client, agent, privacy, copiedTo }) {
