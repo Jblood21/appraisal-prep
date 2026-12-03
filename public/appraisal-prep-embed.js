@@ -28,8 +28,8 @@ const DEFAULT_CONFIG={
           phone:"801-706-2802",email:"alanblood@summithomeloans.com",address:"375 N Main St. Suite 201, Kaysville, UT 84037",
           /* Everyone listed here appears on the financing card and receives the request. Remove "people" to show one lender. */
           people:[
-            {name:"Alan Blood",title:"Partner & Managing Director",nmls:"103895",phone:"801-706-2802",email:"alanblood@summithomeloans.com"},
-            {name:"Dillan Lewis",title:"Mortgage Advisor / Lending Manager",nmls:"1337516",phone:"801-678-5347",email:"dillan@summithomeloans.com"}]}
+            {name:"Alan Blood",title:"Mortgage Advisor | Managing Partner",nmls:"103895",phone:"801-706-2802",email:"alanblood@summithomeloans.com"},
+            {name:"Dillan Lewis",title:"Mortgage Advisor | Lending Manager",nmls:"1337516",phone:"801-678-5347",email:"dillan@summithomeloans.com"}]}
 };
 const PLACEHOLDER_AGENT="Your agent";
 const CONSENT_VERSION="2026-12-01-v3";
