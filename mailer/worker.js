@@ -159,7 +159,7 @@ function financingHtml({ client, date, summit, privacy, goal, time, source }, to
   const people = summit.people || [], first = esc(client.first);
   const rows = [["Planning", goal], ["Thinking of moving", time], ["Phone", client.phone], ["Email", client.email]].filter(r => r[1]);
   const intro = toClient
-    ? `<p style="margin:0 0 12px">Hi ${first},</p>Thank you for asking. ${esc(people.map(p => p.name).join(" and "))} at ${esc(summit.company || "Summit Home Loans")} have your request and will contact you by phone, text or email, as you asked. A PDF copy of what you sent is attached.`
+    ? `<p style="margin:0 0 12px">Hi ${first},</p>Thank you for asking. ${esc(people.map(p => p.name).join(" and "))} at ${esc(summit.company || "Summit Home Loans")} have your request and will contact you as requested. A PDF copy of what you sent is attached.`
     : `${esc(client.first)} ${esc(client.last)} sent a financing request${source ? ` from ${esc(source)}’s appraisal page` : ""}. The details are below and in the attached PDF. ${client.email ? "" : "No email was given, so this message went to you only."}`;
   const inner = `
 <tr><td style="padding:32px 40px 0"><span style="font:600 22px Georgia,'Times New Roman',serif;color:#13304B">${esc(summit.company || "Summit Home Loans")}</span><span style="font:14px Arial,sans-serif;color:#5B6770"> &nbsp;NMLS #${esc(summit.companyNmls)}</span></td></tr>
@@ -173,9 +173,9 @@ function financingHtml({ client, date, summit, privacy, goal, time, source }, to
 }
 function financingText({ client, summit, privacy, goal, time, source }, toClient) {
   const people = summit.people || [];
-  return [toClient ? `Hi ${client.first},` : `${client.first} ${client.last} sent a financing request${source ? " from " + source + "'s appraisal page" : ""}.`, "",
-    toClient ? `Thank you for asking. ${people.map(p => p.name).join(" and ")} at ${summit.company || "Summit Home Loans"} have your request and will contact you by phone, text or email, as you asked. A PDF copy is attached.` : "The details are below and in the attached PDF.", "",
+  return [`${summit.company || "Summit Home Loans"}  NMLS #${summit.companyNmls}`, "", toClient ? "We have your financing request" : "", "", toClient ? `Hi ${client.first},` : `${client.first} ${client.last} sent a financing request${source ? " from " + source + "'s appraisal page" : ""}.`, "",
+    toClient ? `Thank you for asking. ${people.map(p => p.name).join(" and ")} at ${summit.company || "Summit Home Loans"} have your request and will contact you as requested. A PDF copy of what you sent is attached.` : "The details are below and in the attached PDF.", "",
     goal ? "Planning: " + goal : "", time ? "Thinking of moving: " + time : "", client.phone ? "Phone: " + client.phone : "", client.email ? "Email: " + client.email : "", "",
     ...people.map(p => `${p.name}, ${p.title}\nNMLS #${p.nmls} | ${p.phone} | ${p.email}`), "",
-    `${summit.company || "Summit Home Loans"}, NMLS #${summit.companyNmls}`, summit.address || "", "This is not a loan application or a commitment to lend. Terms and approval depend on your situation. Equal Housing Opportunity.", privacy ? "Privacy policy: " + privacy : ""].filter((x, i, a) => x !== "" || (a[i - 1] !== "" && i > 0)).join("\n");
+    `${summit.company || "Summit Home Loans"}, NMLS #${summit.companyNmls}. ${people.map(p => p.name + ", NMLS #" + p.nmls).join(". ")}.`, summit.address || "", "This is not a loan application or a commitment to lend. Terms and approval depend on your situation. Equal Housing Opportunity.", privacy ? "Privacy policy: " + privacy : ""].filter((x, i, a) => x !== "" || (a[i - 1] !== "" && i > 0)).join("\n");
 }
