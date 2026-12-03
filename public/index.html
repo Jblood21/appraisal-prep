@@ -266,7 +266,7 @@ html{-webkit-text-size-adjust:100%}body{margin:0;background:#fff}
 .lrg-appraisal .tri3 .sg span{width:100%;min-height:54px;padding:0 var(--sp-2)}
 .lrg-appraisal .tri3 .t-w input:checked+span{background:var(--lrg-warn);border-color:var(--lrg-warn)}
 .lrg-appraisal .tri3 .t-p input:checked+span{background:var(--lrg-danger);border-color:var(--lrg-danger)}
-.lrg-appraisal .tri3 .t-g input:checked+span{background:var(--lrg-success);border-color:var(--lrg-success)}
+.lrg-appraisal .tri3 .t-g input:checked+span{background:var(--lrg-success);border-color:var(--lrg-success)} .lrg-appraisal .tri3 .t-u input:checked+span{background:#5b6470;border-color:#5b6470} .lrg-appraisal .tri3 .sg span{font-size:.9rem;line-height:1.15;text-align:center} @media (max-width:560px){.lrg-appraisal .tri3{flex-wrap:wrap}.lrg-appraisal .tri3 .sg{flex:1 1 46%}} .lrg-appraisal .tiles5{grid-template-columns:repeat(2,1fr)} @media (min-width:600px){.lrg-appraisal .tiles5{grid-template-columns:repeat(5,1fr)}}
 .lrg-appraisal .soft-track .bar{margin-top:0}
 .lrg-appraisal .tbl{overflow-x:auto}
 .lrg-appraisal .tbl table{border-collapse:collapse;width:100%;min-width:560px}
@@ -909,6 +909,8 @@ const CONSENT_VERSION="2026-12-01-v3";
 /* Option lists. Shape: {v: stored value, l: plain label, o: official report term (optional), confirm: reason to check (optional)}.
    Anything with "confirm" is listed on the For agents page as "to confirm". Reorder, rename or add freely. */
 const OPTIONS={
+ lowCeil:[{v:"7",l:"7 ft or more everywhere"},{v:"65",l:"6 ft 6 in to under 7 ft"},{v:"6",l:"6 ft to under 6 ft 6 in"},{v:"5",l:"5 ft to under 6 ft"},{v:"u5",l:"Under 5 ft"},{v:"?",l:"Not sure"}],
+ lowH:[{v:"65",l:"6 ft 6 in to under 7 ft"},{v:"6",l:"6 ft to under 6 ft 6 in"},{v:"5",l:"5 ft to under 6 ft"},{v:"u5",l:"Under 5 ft"}],
  /* Checked against Appendix F-1 URAR Reference Guide v1.4 (fields 10.038, 10.039, 10.041, 10.043, 10.045-10.049, 8.033, 13.003). Each kitchen and bathroom takes three statuses. Overall bathrooms and flooring take four. */
  updateStatus:[
   {v:"none",l:"Not updated",o:"Not Updated"},
@@ -1142,7 +1144,7 @@ const joinNames=a=>a.length<2?(a[0]||""):a.slice(0,-1).join(", ")+" and "+a[a.le
 const agentLine=()=>[CFG.agentName||PLACEHOLDER_AGENT,CFG.brokerage,CFG.phone,CFG.email].filter(Boolean).join(" | ");
 
 /* ---------- state ---------- */
-function newSeller(){return{v:2,path:"quick",step:"home",done:{},prop:{state:"UT"},rental:{any:"",rows:[]},sqft:{nsReasons:{}},ceil:{},
+function newSeller(){return{v:2,path:"quick",step:"home",done:{},prop:{state:"UT"},rental:{any:"",rows:[]},lowAreas:[],sqft:{nsReasons:{}},ceil:{},
   kitchens:[],baths:[],floors:{},hazards:{},issues:[],quick:{},work:[],insp:[],outb:{},adu:{},amen:{},amenDetail:{},energy:{},eff:{},mit:{},osafe:{},access:{},
   site:{nearby:{},views:{}},docs:{},photos:{},meta:{},share:{costs:false,permits:true,contact:true}}}
 function newBuyer(){return{homes:[],cur:null}}
@@ -1152,7 +1154,7 @@ function loadState(){
   if(s&&s.v===2){const base=newSeller();S.seller=Object.assign(base,s);
     ["prop","rental","sqft","ceil","floors","hazards","quick","outb","adu","amen","amenDetail","energy","eff","mit","osafe","access","site","docs","photos","meta","share","done"].forEach(k=>{if(!S.seller[k]||typeof S.seller[k]!=="object")S.seller[k]=base[k]});
     ["kitchens","baths","issues","work","insp"].forEach(k=>{if(!Array.isArray(S.seller[k]))S.seller[k]=[]});
-    if(!Array.isArray(S.seller.rental.rows))S.seller.rental.rows=[];if(!S.seller.sqft.nsReasons)S.seller.sqft.nsReasons={};
+    if(!Array.isArray(S.seller.rental.rows))S.seller.rental.rows=[];if(!Array.isArray(S.seller.lowAreas))S.seller.lowAreas=[];if(!S.seller.sqft.nsReasons)S.seller.sqft.nsReasons={};
     if(!S.seller.site.nearby)S.seller.site.nearby={};if(!S.seller.site.views)S.seller.site.views={}}
   const b=store.get("apt:buyer2",null);if(b&&Array.isArray(b.homes))S.buyer=Object.assign(newBuyer(),b);
 }
@@ -1316,7 +1318,18 @@ function newItemFor(path){
   if(path==="seller.issues")return{id:uid(),sec:"Unit Interior",proof:{}};
   if(path==="seller.work")return{id:uid(),kind:"replaced",proof:{}};
   if(path==="seller.rental.rows")return{id:uid(),unit:"Unit "+(S.seller.rental.rows.length+1)};
+  if(path==="seller.lowAreas")return{id:uid(),h:S.seller.ceil.low&&S.seller.ceil.low!=="?"?S.seller.ceil.low:""};
   return{id:uid()}
+}
+function lowCalc(){const rows=S.seller.lowAreas||[];let ns=0,un=0;rows.forEach(r=>{const a=(+r.len||0)*(+r.wid||0);if(r.h==="u5")un+=a;else ns+=a});return{ns:Math.round(ns),un:Math.round(un),n:rows.length}}
+function lowAreasHtml(){
+  const sv=S.seller;if(["65","6","5","u5"].indexOf(sv.ceil.low)<0)return"";
+  const rows=sv.lowAreas,c=lowCalc();
+  const cards=rows.map((r,i)=>{const b="seller.lowAreas."+i,a=Math.round((+r.len||0)*(+r.wid||0));
+    return rowCard(r.where||("Low-ceiling area "+(i+1)),i,"seller.lowAreas",grid(fld(b+".where","Where is it",{opt:1,max:40,ph:"Bedroom under the stairs"}),fld(b+".h","Ceiling height there",{t:"sel",opts:"lowH",opt:1,rr:1}))+grid(fld(b+".len","Length",{t:"num",unit:"ft",opt:1,rr:1}),fld(b+".wid","Width",{t:"num",unit:"ft",opt:1,rr:1}))+'<p class="why"><strong>'+(a?a.toLocaleString()+" sq ft":"Enter the length and width to see the square feet")+'</strong></p>')}).join("");
+  return callout("Finished space needs a 7 ft ceiling to count as regular living area. Space from 5 ft to under 7 ft is reported on its own line as nonstandard, and space under 5 ft is not counted. Measure each low area, and add one row for each.")+cards+
+   '<button type="button" class="btn sec add" data-add="seller.lowAreas">'+(rows.length?"Add another low-ceiling area":"Add a low-ceiling area")+'</button>'+
+   (c.n?'<p class="why" id="lowTot"><strong>Low-ceiling space, 5 ft to under 7 ft: '+c.ns.toLocaleString()+' sq ft</strong>'+(c.un?'<br>Under 5 ft, not counted: '+c.un.toLocaleString()+' sq ft':'')+'<br>The packet reports this total as finished below grade, nonstandard.</p>':'')
 }
 function busy(b,on){if(!b)return;b.classList.toggle("busy",!!on);b.disabled=!!on}
 
@@ -1530,6 +1543,7 @@ const STEP_FN={
      fld("seller.sqft.source","Source of the square footage",{t:"sel",opts:"areaSource"}))+
    block("Basement and ceilings",
      fld("seller.sqft.walkout","Are any finished rooms below ground, including a walkout level?",{t:"ynu"})+
+     ((S.seller.sqft.walkout==="y"||+S.seller.sqft.bg_fin>0)?fld("seller.ceil.low","Lowest ceiling point in the finished basement",{t:"sel",opts:"lowCeil",opt:1,rr:1,why:"Finished rooms with 7 ft ceilings count as regular living area. Lower space is reported separately."})+lowAreasHtml():"")+
      (full?grid(fld("seller.ceil.main","Ceiling height, main level",{opt:1,ph:"8 ft",dk:1,max:20}),fld("seller.ceil.upper","Ceiling height, upper level",{opt:1,ph:"8 ft",dk:1,max:20}),fld("seller.ceil.lower","Ceiling height, lower level",{opt:1,ph:"7 ft 2 in",dk:1,max:20}),fld("seller.sqft.bgBeds","Bedrooms below ground",{t:"num",opt:1}))+
       fld("seller.sqft.egress","Do those bedrooms have a window big enough to climb out of?",{t:"seg",opts:"yn",unsure:1,opt:1,why:"A bedroom below ground needs a way out in an emergency."}):"")+
      fld("seller.sqft.permits","Did you get permits for finished space or additions?",{t:"ynu",why:"A permit shows the city approved the work. The appraiser may ask for the number."})+
@@ -1778,12 +1792,12 @@ const newHome=addr=>({id:uid(),addr:addr||"",facts:{},items:{},notes:""});
 const curIdx=()=>S.buyer.homes.findIndex(h=>h.id===S.ui.bHome);
 const curHome=()=>S.buyer.homes[curIdx()]||null;
 function homeStats(h){
-  let good=0,watch=0,repair=0,none=0;const wl=[],rl=[];
-  BUY_ITEMS.forEach(it=>{const x=h.items[it.id]||{};if(x.v==="g")good++;else if(x.v==="w"){watch++;wl.push(it)}else if(x.v==="p"){if(it.risk){repair++;rl.push(it)}else{watch++;wl.push(it)}}else none++});
-  return{good,watch,repair,none,wl,rl,total:BUY_ITEMS.length,rated:BUY_ITEMS.length-none}
+  let good=0,watch=0,repair=0,unsure=0,none=0;const wl=[],rl=[],ul=[];
+  BUY_ITEMS.forEach(it=>{const x=h.items[it.id]||{};if(x.v==="g")good++;else if(x.v==="w"){watch++;wl.push(it)}else if(x.v==="p"){repair++;rl.push(it)}else if(x.v==="u"){unsure++;ul.push(it)}else none++});
+  return{good,watch,repair,unsure,none,wl,rl,ul,total:BUY_ITEMS.length,rated:BUY_ITEMS.length-none}
 }
 function buyerQuestions(h){
-  const q=[];BUY_ITEMS.forEach(it=>{const x=h.items[it.id]||{};if((x.v==="w"||x.v==="p")&&it.q)q.push(it.q)});
+  const q=[];BUY_ITEMS.forEach(it=>{const x=h.items[it.id]||{};if((x.v==="w"||x.v==="p"||x.v==="u")&&it.q)q.push(it.q)});
   return Array.from(new Set(q.concat(BUY_BASE_Q)))
 }
 function renderBuyer(keep){
@@ -1798,7 +1812,7 @@ function renderBuyer(keep){
 }
 function buyerList(){
   const hs=S.buyer.homes;
-  return '<p class="lab">Buying</p><h2 id="bH" tabindex="-1">Homes you are touring</h2><p class="why lead">Walk through each home room by room and mark what you see as Good, Watch or Problem. You finish with a short list of questions for the seller. Everything stays on this device.</p>'+
+  return '<p class="lab">Buying</p><h2 id="bH" tabindex="-1">Homes you are touring</h2><p class="why lead">Walk through each home room by room and mark what you see as Looks fine, Needs a closer look, Problem seen or Can\u2019t tell. Your notes help your agent compare homes, and help the appraiser when the listing does not say. You finish with a short list of questions for the seller. Everything stays on this device.</p><p class="why">'+BUYER_FOOT+'</p>'+
    '<div class="addrow"><div class="f"><label class="lb" for="newHome">Address or nickname</label><input id="newHome" type="text" autocomplete="off" maxlength="80" placeholder="123 Main St, or the blue house"></div><button type="button" class="btn pri" data-act="addHome">Add this home</button></div><div class="soft" id="newHomeErr" role="alert"></div>'+
    (hs.length?'<ul class="hlist">'+hs.map((h,i)=>{const st=homeStats(h);return '<li class="hrow"><button type="button" class="hmain" data-act="openHome" data-id="'+h.id+'"><strong>'+esc(h.addr)+'</strong><span>'+st.rated+' of '+st.total+' checked, '+st.repair+' possible repairs</span></button><button type="button" class="lnk rm" data-rm="buyer.homes:'+i+'">Remove</button></li>'}).join("")+'</ul>':'<p class="why">No homes yet. Add the first one above.</p>')+
    '<div class="rowbtn">'+(hs.length>1?'<button type="button" class="btn sec" data-act="bCmp">Compare homes</button>':'')+'<button type="button" class="btn sec" data-act="out" data-doc="blank" data-how="pdf">Download a blank checklist</button><button type="button" class="btn sec" data-act="out" data-doc="blank" data-how="print">Print a blank checklist</button></div>'
@@ -1832,37 +1846,40 @@ function buyerCheck(h){
 function triRow(b,h,it){
   const x=h.items[it[0]]||{},id=idOf(b+".items."+it[0]);
   return '<div class="tri"><div class="tt"><strong>'+esc(it[1])+'</strong><span class="why">'+esc(it[2])+'</span></div>'+
-   '<div class="seg tri3" role="radiogroup" aria-label="'+esc(it[1])+'">'+[["g","Good"],["w","Watch"],["p","Problem"]].map(o=>'<label class="sg t-'+o[0]+'"><input type="radio" name="'+id+'" data-p="'+b+'.items.'+it[0]+'.v" value="'+o[0]+'"'+(x.v===o[0]?" checked":"")+'><span>'+o[1]+'</span></label>').join("")+'</div>'+
-   ((x.v==="w"||x.v==="p")?fld(b+".items."+it[0]+".n","Note",{opt:1,max:120,ph:"What you saw"}):"")+'</div>'
+   '<div class="seg tri3" role="radiogroup" aria-label="'+esc(it[1])+'">'+[["g","Looks fine"],["w","Needs a closer look"],["p","Problem seen"],["u","Can\u2019t tell"]].map(o=>'<label class="sg t-'+o[0]+'"><input type="radio" name="'+id+'" data-p="'+b+'.items.'+it[0]+'.v" value="'+o[0]+'"'+(x.v===o[0]?" checked":"")+'><span>'+o[1]+'</span></label>').join("")+'</div>'+
+   ((x.v==="w"||x.v==="p"||x.v==="u")?fld(b+".items."+it[0]+".n","Note",{opt:1,max:120,ph:x.v==="u"?"What you could not see":"What you saw"}):"")+'</div>'
 }
 function buyerLive(){
   const h=curHome();if(!h||S.ui.bView!=="check")return;const st=homeStats(h),pc=Math.round(100*st.rated/st.total);
   const p=$("#bpct");if(p)p.textContent=pc+"%";const sr=$("#bsr");if(sr)sr.textContent=st.rated+" of "+st.total+" checked";const f=$("#bfill");if(f)f.style.width=pc+"%";const bar=$(".soft-track .bar");if(bar)bar.setAttribute("aria-valuenow",pc);
   const room=S.ui.bRoom,s=BUY_SECTIONS.find(x=>x.id===room),rc=$("#rcnt");if(s&&rc)rc.textContent=s.items.filter(it=>(h.items[it[0]]||{}).v).length+" of "+s.items.length+" checked. Skip anything you did not look at.";
   paintPlan();
-  /* a note field appears for Watch and Problem: redraw only that row */
-  $$(".tri").forEach(r=>{const inp=r.querySelector("input[type=radio]:checked"),hasNote=!!r.querySelector(".f"),need=!!(inp&&(inp.value==="w"||inp.value==="p"));
+  /* a note field appears for every answer except Looks fine: redraw only that row */
+  $$(".tri").forEach(r=>{const inp=r.querySelector("input[type=radio]:checked"),hasNote=!!r.querySelector(".f"),need=!!(inp&&(inp.value==="w"||inp.value==="p"||inp.value==="u"));
     if(need!==hasNote){const radio=r.querySelector("input[type=radio]"),pp=radio.dataset.p.replace(/\.items\..*$/,""),iid=radio.dataset.p.split(".items.")[1].split(".")[0];
       const it=BUY_SECTIONS.flatMap(x=>x.items).find(i=>i[0]===iid),tmp=document.createElement("div");tmp.innerHTML=triRow(pp,h,it);const nr=tmp.firstChild;r.replaceWith(nr);const f2=nr.querySelector('input[type=radio]:checked');if(f2)f2.focus({preventScroll:true})}})
 }
 function buyerSum(h){
   const st=homeStats(h),qs=buyerQuestions(h);
   const li=a=>a.length?'<ul class="plain">'+a.map(it=>'<li><strong>'+esc(it.t)+'</strong>'+((h.items[it.id]||{}).n?': '+esc(h.items[it.id].n):"")+'</li>').join("")+'</ul>':'<p class="why">None marked.</p>';
-  return '<p class="lab">Summary &middot; '+esc(h.addr||"Home")+'</p><h2 id="bH" tabindex="-1">What you found</h2><div class="tiles tiles4"><div class="tile"><b>'+st.good+'</b><span>Good</span></div><div class="tile"><b>'+st.watch+'</b><span>Watch</span></div><div class="tile"><b>'+st.repair+'</b><span>Possible repairs</span></div><div class="tile"><b>'+st.none+'</b><span>Not checked</span></div></div>'+
+  return '<p class="lab">Summary &middot; '+esc(h.addr||"Home")+'</p><h2 id="bH" tabindex="-1">What you found</h2><div class="tiles tiles5"><div class="tile"><b>'+st.good+'</b><span>Looks fine</span></div><div class="tile"><b>'+st.watch+'</b><span>Needs a closer look</span></div><div class="tile"><b>'+st.repair+'</b><span>Problem seen</span></div><div class="tile"><b>'+st.unsure+'</b><span>Can\u2019t tell</span></div><div class="tile"><b>'+st.none+'</b><span>Not checked</span></div></div>'+
    block("Problems to raise with the seller",li(st.rl),"The appraiser records known problems and says whether each one affects the home’s safety or soundness. Your lender decides what must be fixed, based on the loan and what the appraiser finds.")+
-   block("Things to watch",li(st.wl))+
+   block("Needs a closer look",li(st.wl))+
+   block("Could not tell",li(st.ul),"Ask the listing agent about these, or have them checked at the inspection.")+
+   '<p class="why">'+BUYER_FOOT+'</p>'+
    block("Questions for the seller",'<ul class="plain">'+qs.map(q=>'<li>'+esc(q)+'</li>').join("")+'</ul>')+
    '<div class="rowbtn"><button type="button" class="btn pri" data-act="out" data-doc="buyer" data-how="pdf">Download my summary</button><button type="button" class="btn sec" data-act="out" data-doc="buyer" data-how="print">Print</button>'+(leadTo()?'<button type="button" class="btn sec" data-act="emailBuyer">Email my agent</button>':'')+'<button type="button" class="btn sec" data-act="bCheck">Back to the checklist</button></div>'
 }
-ACTIONS.emailBuyer=()=>{const h=curHome();if(!h)return;const st=homeStats(h);openMail(leadTo(),"Home walk-through: "+h.addr,["Hi "+agentName()+",","","My notes on "+h.addr+": "+st.good+" good, "+st.watch+" to watch, "+st.repair+" possible repairs, "+st.none+" not checked.","","I can send you the summary if you want it."].join("\n"))};
+ACTIONS.emailBuyer=()=>{const h=curHome();if(!h)return;const st=homeStats(h);openMail(leadTo(),"Home walk-through: "+h.addr,["Hi "+agentName()+",","","My notes on "+h.addr+": "+st.good+" look fine, "+st.watch+" need a closer look, "+st.repair+" problems seen, "+st.unsure+" I could not tell, "+st.none+" not checked.","","I can send you the summary if you want it."].join("\n"))};
 function buyerCmp(){
-  const hs=S.buyer.homes,rows=[["Home",h=>h.addr],["Possible repairs",h=>homeStats(h).repair],["Watch",h=>homeStats(h).watch],["Roof age",h=>val(h.facts.roofAge)],["Above ground sq ft",h=>val(h.facts.agFin)],["Basement sq ft",h=>val(h.facts.bgFin)],["Kitchen updated",h=>L("timeFrame",h.facts.kitchenWhen)],["Baths updated",h=>L("timeFrame",h.facts.bathWhen)],["Solar",h=>L("yn",h.facts.solar)||val(h.facts.solar)]];
+  const hs=S.buyer.homes,rows=[["Home",h=>h.addr],["Problems seen",h=>homeStats(h).repair],["Needs a closer look",h=>homeStats(h).watch],["Can\u2019t tell",h=>homeStats(h).unsure],["Roof age",h=>val(h.facts.roofAge)],["Above ground sq ft",h=>val(h.facts.agFin)],["Basement sq ft",h=>val(h.facts.bgFin)],["Kitchen updated",h=>L("timeFrame",h.facts.kitchenWhen)],["Baths updated",h=>L("timeFrame",h.facts.bathWhen)],["Solar",h=>L("yn",h.facts.solar)||val(h.facts.solar)]];
   return '<p class="lab">Buying</p><h2 id="bH" tabindex="-1">Compare homes</h2><div class="tbl"><table><thead><tr>'+rows.map(r=>'<th scope="col">'+esc(r[0])+'</th>').join("")+'</tr></thead><tbody>'+hs.map(h=>'<tr>'+rows.map((r,i)=>(i===0?'<th scope="row">':'<td>')+esc(r[1](h))+(i===0?'</th>':'</td>')).join("")+'</tr>').join("")+'</tbody></table></div>'+
    '<div class="rowbtn"><button type="button" class="btn pri" data-act="out" data-doc="compare" data-how="pdf">Download comparison</button><button type="button" class="btn sec" data-act="bList">All homes</button></div>'
 }
 
 /* ================= 5. DOCUMENTS: one model, three renderers (preview, PDF, print) ================= */
 const LINE_PACKET="Prepared from information supplied by the seller and shared by their agent. Not verified. No opinion of value is offered or requested.";
+const BUYER_FOOT="This information was collected by a visual walk-through and from information provided by the listing and the listing agent. It has not been independently verified and is meant as general guidance only. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. Verify all information separately.";
 const FOOT_COMMON="This information comes from the seller, shared through their agent. It describes the home\u2019s current condition and updates, has not been independently verified, and is meant as general guidance only. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. Verify all information separately.";
 const addrOf=()=>{const p=S.seller.prop;const cs=[[p.city,p.state].filter(Boolean).join(", "),p.zip].filter(Boolean).join(" ");return[p.addr,cs].filter(Boolean).join(", ")};
 const dash=v=>has(v)?val(v):"";
@@ -1970,9 +1987,9 @@ function packetModel(){
   /* Unit Interior */
   bar("Unit Interior");
   sbar("Area Breakdown");
-  fg([["Finished Above Grade",has(sq.ag_fin)?sf(sq.ag_fin)+" Sq. Ft.":""],["Levels in Unit",L("levels",P.levels)],["Unfinished Above Grade",has(sq.ag_unf)?sf(sq.ag_unf)+" Sq. Ft.":""],["Occupancy",{owner:"Owner",tenant:"Tenant",vacant:"Vacant"}[P.occupancy]||""],["Finished Below Grade",has(sq.bg_fin)?sf(sq.bg_fin)+" Sq. Ft.":""],["Total Bedrooms",dash(P.beds)],["Unfinished Below Grade",has(sq.bg_unf)?sf(sq.bg_unf)+" Sq. Ft.":""],["Total Bathrooms - Full",dash(P.fullBaths)],["Area Data Source",[L("areaSource",sq.source),sq.measuredBy].filter(Boolean).join(": ")],["Total Bathrooms - Half",dash(P.halfBaths)],["Finished Above Grade, Not Regular Living Area",has(sq.ns_ag)?sf(sq.ns_ag)+" Sq. Ft.":""],["Total Bathrooms - Three-Quarter",dash(P.threeQBaths)],["Finished Below Grade, Not Regular Living Area",has(sq.ns_bg)?sf(sq.ns_bg)+" Sq. Ft.":""],["Ceiling Height (main / upper / lower)",[sv.ceil.main,sv.ceil.upper,sv.ceil.lower].map(x=>has(x)?val(x):"-").join(" / ").replace(/^- \/ - \/ -$/,"")]]);
+  fg([["Finished Above Grade",has(sq.ag_fin)?sf(sq.ag_fin)+" Sq. Ft.":""],["Levels in Unit",L("levels",P.levels)],["Unfinished Above Grade",has(sq.ag_unf)?sf(sq.ag_unf)+" Sq. Ft.":""],["Occupancy",{owner:"Owner",tenant:"Tenant",vacant:"Vacant"}[P.occupancy]||""],["Finished Below Grade",has(sq.bg_fin)?sf(sq.bg_fin)+" Sq. Ft.":""],["Total Bedrooms",dash(P.beds)],["Unfinished Below Grade",has(sq.bg_unf)?sf(sq.bg_unf)+" Sq. Ft.":""],["Total Bathrooms - Full",dash(P.fullBaths)],["Area Data Source",[L("areaSource",sq.source),sq.measuredBy].filter(Boolean).join(": ")],["Total Bathrooms - Half",dash(P.halfBaths)],["Finished Above Grade, Not Regular Living Area",has(sq.ns_ag)?sf(sq.ns_ag)+" Sq. Ft.":""],["Total Bathrooms - Three-Quarter",dash(P.threeQBaths)],["Finished Below Grade, Not Regular Living Area",(lowCalc().ns?sf(lowCalc().ns)+" Sq. Ft.":(has(sq.ns_bg)?sf(sq.ns_bg)+" Sq. Ft.":""))],["Ceiling Height (main / upper / lower)",[sv.ceil.main,sv.ceil.upper,sv.ceil.lower].map(x=>has(x)?val(x):"-").join(" / ").replace(/^- \/ - \/ -$/,"")]]);
   {const nr=chipsText("nsReasons",sq.nsReasons)+(sq.nsNote?(chipsText("nsReasons",sq.nsReasons)?"; ":"")+sq.nsNote:"");
-   fg([["Why Some Space Does Not Count",nr],["Walk Out (finished space below ground)",yn(sq.walkout)],["Bedrooms Below Grade",dash(sq.bgBeds)],["Basement Bedroom Windows Big Enough to Exit",yn(sq.egress)],["Permits for Finished Space or Additions",has(sq.permits)?yn(sq.permits)+(sh.permits&&sq.permitNo?", number "+sq.permitNo:""):""]])}
+   fg([["Lowest Ceiling Point, Finished Basement",L("lowCeil",sv.ceil.low)],["Finished Below Grade (Nonstandard), Measured",lowCalc().ns?sf(lowCalc().ns)+" Sq. Ft. in "+lowCalc().n+" area(s)":""],["Under 5 ft, Not Counted",lowCalc().un?sf(lowCalc().un)+" Sq. Ft.":""],["Why Some Space Does Not Count",nr],["Walk Out (finished space below ground)",yn(sq.walkout)],["Bedrooms Below Grade",dash(sq.bgBeds)],["Basement Bedroom Windows Big Enough to Exit",yn(sq.egress)],["Permits for Finished Space or Additions",has(sq.permits)?yn(sq.permits)+(sh.permits&&sq.permitNo?", number "+sq.permitNo:""):""]])}
   const room=(r,k)=>[r.name||"",LF("updateStatus",r.status),LF("timeFrame",r.when)?LF("timeFrame",r.when):"",LF("condition",r.cond),chipsText(k,r.upd),(()=>{const c=ix.ref(r.name+" update",r.proof);return c?c+(proofText(r.proof)?" ("+proofText(r.proof)+")":""):""})()];
   const rr=sv.kitchens.map(r=>room(r,"kitchenWork")).concat(sv.baths.map(r=>room(r,"bathWork")));
   sbar("Kitchen and Bathroom Details");
@@ -2106,28 +2123,28 @@ function buyerModel(h){
   const B=[];
   if(!h){
     B.push({t:"h1",x:"Home walk-through checklist",sub:"Address: ______________________________   Date: ____________"});
-    B.push({t:"p",x:"Mark each item Good, Watch or Problem. Skip anything you did not look at."});
-    BUY_SECTIONS.forEach(s=>{B.push({t:"h2",x:s.t});B.push({t:"table",cols:[{h:"Item",w:.3},{h:"What to look for",w:.4},{h:"Good  /  Watch  /  Problem",w:.3}],rows:s.items.map(i=>[i[1],i[2],"[  ]    [  ]    [  ]"])})});
+    B.push({t:"p",x:"Mark each item Looks fine, Closer look, Problem or Can\u2019t tell. Skip anything you did not look at."});
+    BUY_SECTIONS.forEach(s=>{B.push({t:"h2",x:s.t});B.push({t:"table",cols:[{h:"Item",w:.3},{h:"What to look for",w:.4},{h:"Fine / Closer look / Problem / Can\u2019t tell",w:.3}],rows:s.items.map(i=>[i[1],i[2],"[ ]   [ ]   [ ]   [ ]"])})});
     B.push({t:"h2",x:"Notes"});B.push({t:"p",x:"\n\n\n\n"});
-    return{title:"Walk-through checklist",file:"Walkthrough-Checklist-blank.pdf",headL:agentName(),headR:"Walk-through checklist",foot:"Your own notes. Not an inspection or an opinion of value.",foot2:agentLine(),blocks:B}
+    return{title:"Walk-through checklist",file:"Walkthrough-Checklist-blank.pdf",headL:agentName(),headR:"Walk-through checklist",foot:BUYER_FOOT,foot2:agentLine(),blocks:B}
   }
   const st=homeStats(h),qs=buyerQuestions(h);
   B.push({t:"h1",x:"Home walk-through summary",sub:h.addr+" | "+todayStr()});
-  B.push({t:"kv",x:[["Good",st.good],["Watch",st.watch],["Possible repairs",st.repair],["Not checked",st.none]],cols:4});
+  B.push({t:"kv",x:[["Looks fine",st.good],["Needs a closer look",st.watch],["Problem seen",st.repair],["Can\u2019t tell",st.unsure],["Not checked",st.none]],cols:5});
   const f=h.facts;B.push({t:"kv",x:[["Roof age",val(f.roofAge)],["Finished above ground",val(f.agFin)],["Finished basement",val(f.bgFin)],["Furnace or A/C age",val(f.hvacAge)],["Water heater age",val(f.whAge)],["Windows replaced",val(f.winYear)],["Kitchen updated",L("timeFrame",f.kitchenWhen)],["Baths updated",L("timeFrame",f.bathWhen)],["Solar",L("yn",f.solar)||val(f.solar)],["Guest house or ADU",L("yn",f.adu)||val(f.adu)]],cols:3});
   const tb=a=>({t:"table",cols:[{h:"Item",w:.3},{h:"Area",w:.25},{h:"Your note",w:.45}],rows:a.map(it=>[it.t,it.sec,(h.items[it.id]||{}).n||""])});
   B.push({t:"h2",x:"Problems to raise with the seller"});B.push(st.rl.length?tb(st.rl):{t:"p",x:"None marked."});
   B.push({t:"p",x:"The appraiser records known problems and says whether each one affects the home’s safety or soundness. Your lender decides what must be fixed, based on the loan and what the appraiser finds."});
-  B.push({t:"h2",x:"Things to watch"});B.push(st.wl.length?tb(st.wl):{t:"p",x:"None marked."});
+  B.push({t:"h2",x:"Needs a closer look"});B.push(st.wl.length?tb(st.wl):{t:"p",x:"None marked."});B.push({t:"h2",x:"Could not tell"});B.push(st.ul.length?tb(st.ul):{t:"p",x:"None marked."});B.push({t:"p",x:"Ask the listing agent about these, or have them checked at the inspection."});
   B.push({t:"h2",x:"Questions for the seller"});B.push({t:"checks",x:qs.map(t=>({t}))});
   if(h.notes){B.push({t:"h2",x:"Your notes"});B.push({t:"p",x:h.notes})}
-  return{title:"Walk-through summary",file:"Walkthrough-"+slug(h.addr)+".pdf",headL:agentName(),headR:h.addr,foot:"Your own notes. Not an inspection, appraisal or opinion of value.",foot2:agentLine(),blocks:B}
+  return{title:"Walk-through summary",file:"Walkthrough-"+slug(h.addr)+".pdf",headL:agentName(),headR:h.addr,foot:BUYER_FOOT,foot2:agentLine(),blocks:B}
 }
 function compareModel(){
   const hs=S.buyer.homes,B=[];
   B.push({t:"h1",x:"Home comparison",sub:todayStr()});
-  B.push({t:"table",cols:[{h:"Home",w:.2},{h:"Possible repairs",w:.1},{h:"Watch",w:.08},{h:"Roof age",w:.1},{h:"Above ground sq ft",w:.13},{h:"Basement sq ft",w:.11},{h:"Kitchen",w:.14},{h:"Baths",w:.14}],rows:hs.map(h=>{const s=homeStats(h),f=h.facts;return[h.addr,s.repair,s.watch,val(f.roofAge),val(f.agFin),val(f.bgFin),L("timeFrame",f.kitchenWhen),L("timeFrame",f.bathWhen)]})});
-  return{title:"Comparison",file:"Home-Comparison.pdf",land:true,headL:agentName(),headR:"Comparison",foot:"Your own notes. Not an inspection, appraisal or opinion of value.",foot2:agentLine(),blocks:B}
+  B.push({t:"table",cols:[{h:"Home",w:.16},{h:"Problems seen",w:.09},{h:"Closer look",w:.09},{h:"Can\u2019t tell",w:.08},{h:"Roof age",w:.09},{h:"Above ground sq ft",w:.12},{h:"Basement sq ft",w:.1},{h:"Kitchen",w:.13},{h:"Baths",w:.14}],rows:hs.map(h=>{const s=homeStats(h),f=h.facts;return[h.addr,s.repair,s.watch,s.unsure,val(f.roofAge),val(f.agFin),val(f.bgFin),L("timeFrame",f.kitchenWhen),L("timeFrame",f.bathWhen)]})});
+  return{title:"Comparison",file:"Home-Comparison.pdf",land:true,headL:agentName(),headR:"Comparison",foot:BUYER_FOOT,foot2:agentLine(),blocks:B}
 }
 const MODELS={packet:()=>packetModel(),review:()=>reviewModel(false),buyer:()=>buyerModel(curHome()),blank:()=>buyerModel(null),compare:()=>compareModel()};
 
