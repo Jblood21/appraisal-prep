@@ -127,8 +127,8 @@ const btn = (href, label, bg, fg, edge) => `<table role="presentation" cellpaddi
 const shell = (inner, bg) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head><body style="margin:0;padding:0;background:${bg}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${bg}"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff">${inner}</table></td></tr></table></body></html>`;
 
 /* ---------- appraisal packet: agent branding only (LRG look) ---------- */
-const APPRAISAL_INTRO = "Your packet is attached as a PDF. It holds the facts you entered about your home and a list of the papers to find before the appraiser visits.";
-const APPRAISAL_STEPS = ["Read the packet and fix anything that looks wrong.", "Find the papers it lists.", "Send a copy of the packet to your lender when the appraisal is ordered."];
+const APPRAISAL_INTRO = "Your packet is attached as a PDF. It holds the facts you entered about your home and a list of supporting documents you may want to provide.";
+const APPRAISAL_STEPS = ["Read the packet and update information that's not correct.", "Locate the suggested supporting documents if possible.", "Send a copy of the packet to your lender when the appraisal is ordered."];
 const appraisalFoot = () => "The attached PDF reports information you entered, shared through your agent. It has not been independently verified. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. All information should be independently verified.";
 const firstOf = c => String(c.first || "").split(/\s+/)[0] || "there";
 function appraisalHtml({ client, agent, privacy, copiedTo }) {
@@ -141,13 +141,13 @@ function appraisalHtml({ client, agent, privacy, copiedTo }) {
 <tr><td style="padding:12px 40px 0;font:16px/1.6 Arial,Helvetica,sans-serif;color:${ink}"><p style="margin:0 0 12px">Hi ${first},</p>Your packet is attached as a PDF. It holds the facts you entered about your home and a list of the papers to find</td></tr>
 <tr><td style="padding:24px 40px 0;font:600 14px Arial,Helvetica,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:${teal}">What to do next</td></tr>
 <tr><td style="padding:8px 40px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0">${steps.map((t, i) => `<tr><td valign="top" style="padding:6px 14px 6px 0;font:600 16px Arial,sans-serif;color:${teal}">${i + 1}</td><td style="padding:6px 0;font:16px/1.55 Arial,Helvetica,sans-serif;color:${ink}">${esc(t)}</td></tr>`).join("")}</table></td></tr>
-${agent.email ? `<tr><td style="padding:28px 40px 0">${btn("mailto:" + agent.email, "Email " + agent.name, teal, "#ffffff", teal)}</td></tr>` : ""}
+<tr><td style="padding:24px 40px 0;font:16px/1.6 Arial,Helvetica,sans-serif;color:${ink}">Please contact me and my team with any questions.</td></tr>
 <tr><td style="padding:32px 40px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #D3E0E0"><tr><td style="padding-top:18px;font:16px/1.5 Arial,Helvetica,sans-serif;color:${ink}"><strong>${esc(agent.name)}</strong><br>${esc(agent.title || "")}${agent.title ? "<br>" : ""}${esc(agent.brokerage || "")}<br>${agent.phone ? esc(agent.phone) + "<br>" : ""}${agent.email ? `<a href="mailto:${esc(agent.email)}" style="color:${teal}">${esc(agent.email)}</a>` : ""}</td></tr></table></td></tr>
 <tr><td style="padding:28px 40px 36px;font:13px/1.55 Arial,Helvetica,sans-serif;color:${mute}">${esc(appraisalFoot(copiedTo))}${privacy ? ` <a href="${esc(privacy)}" style="color:${mute}">Privacy policy</a>` : ""}</td></tr>`;
   return shell(inner, "#F1F6F6");
 }
 function appraisalText({ client, agent, privacy, copiedTo }) {
-  return [`Hi ${firstOf(client)},`, "", APPRAISAL_INTRO, "", "What to do next", ...APPRAISAL_STEPS.map((t, i) => `${i + 1}. ${t}`), "",
+  return [`Hi ${firstOf(client)},`, "", APPRAISAL_INTRO, "", "What to do next", ...APPRAISAL_STEPS.map((t, i) => `${i + 1}. ${t}`), "", "Please contact me and my team with any questions.", "",
     `${agent.name}${agent.title ? ", " + agent.title : ""}`, agent.brokerage || "", [agent.phone, agent.email].filter(Boolean).join(" | "), "",
     appraisalFoot(copiedTo), privacy ? "Privacy policy: " + privacy : ""].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
 }
@@ -159,7 +159,7 @@ function financingHtml({ client, date, summit, privacy, goal, time, source }, to
   const people = summit.people || [], first = esc(client.first);
   const rows = [["Planning", goal], ["Thinking of moving", time], ["Phone", client.phone], ["Email", client.email]].filter(r => r[1]);
   const intro = toClient
-    ? `<p style="margin:0 0 12px">Hi ${first},</p>Thank you for asking. ${esc(people.map(p => p.name).join(" and "))} at ${esc(summit.company || "Summit Home Loans")} have your request and will contact you as requested. A PDF copy of what you sent is attached.`
+    ? `<p style="margin:0 0 12px">Hi ${first},</p>Thank you for asking about your financing options. ${esc(people.map(p => p.name).join(" and "))} at ${esc(summit.company || "Summit Home Loans")} have your request and will contact you as requested.`
     : `${esc(client.first)} ${esc(client.last)} sent a financing request${source ? ` from ${esc(source)}’s appraisal page` : ""}. The details are below and in the attached PDF. ${client.email ? "" : "No email was given, so this message went to you only."}`;
   const inner = `
 <tr><td style="padding:32px 40px 0"><span style="font:600 22px Georgia,'Times New Roman',serif;color:#13304B">${esc(summit.company || "Summit Home Loans")}</span><span style="font:14px Arial,sans-serif;color:#5B6770"> &nbsp;NMLS #${esc(summit.companyNmls)}</span></td></tr>
@@ -174,7 +174,7 @@ function financingHtml({ client, date, summit, privacy, goal, time, source }, to
 function financingText({ client, summit, privacy, goal, time, source }, toClient) {
   const people = summit.people || [];
   return [`${summit.company || "Summit Home Loans"}  NMLS #${summit.companyNmls}`, "", toClient ? "We have your financing request" : "", "", toClient ? `Hi ${client.first},` : `${client.first} ${client.last} sent a financing request${source ? " from " + source + "'s appraisal page" : ""}.`, "",
-    toClient ? `Thank you for asking. ${people.map(p => p.name).join(" and ")} at ${summit.company || "Summit Home Loans"} have your request and will contact you as requested. A PDF copy of what you sent is attached.` : "The details are below and in the attached PDF.", "",
+    toClient ? `Thank you for asking about your financing options. ${people.map(p => p.name).join(" and ")} at ${summit.company || "Summit Home Loans"} have your request and will contact you as requested.` : "The details are below and in the attached PDF.", "",
     goal ? "Planning: " + goal : "", time ? "Thinking of moving: " + time : "", client.phone ? "Phone: " + client.phone : "", client.email ? "Email: " + client.email : "", "",
     ...people.map(p => `${p.name}, ${p.title}\nNMLS #${p.nmls} | ${p.phone} | ${p.email}`), "",
     `${summit.company || "Summit Home Loans"}, NMLS #${summit.companyNmls}. ${people.map(p => p.name + ", NMLS #" + p.nmls).join(". ")}.`, summit.address || "", "This is not a loan application or a commitment to lend. Terms and approval depend on your situation. Equal Housing Opportunity.", privacy ? "Privacy policy: " + privacy : ""].filter((x, i, a) => x !== "" || (a[i - 1] !== "" && i > 0)).join("\n");
