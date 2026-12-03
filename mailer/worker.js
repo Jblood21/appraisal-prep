@@ -129,7 +129,7 @@ const shell = (inner, bg) => `<!doctype html><html lang="en"><head><meta charset
 /* ---------- appraisal packet: agent branding only (LRG look) ---------- */
 const APPRAISAL_INTRO = "Your packet is attached as a PDF. It holds the facts you entered about your home and a list of the papers to find before the appraiser visits.";
 const APPRAISAL_STEPS = ["Read the packet and fix anything that looks wrong.", "Find the papers it lists.", "Give the packet to your lender or the appraisal company when the appraisal is ordered, and ask how they want it."];
-const appraisalFoot = copiedTo => "This packet holds information you entered, shared through your agent. It has not been independently verified. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. Verify all information separately." + (copiedTo ? ` A copy of this message also went to ${copiedTo}, who provides this tool.` : "");
+const appraisalFoot = () => "The attached PDF reports information you entered, shared through your agent. It has not been independently verified. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. All information should be independently verified.";
 const firstOf = c => String(c.first || "").split(/\s+/)[0] || "there";
 function appraisalHtml({ client, agent, privacy, copiedTo }) {
   const ink = "#0B1114", teal = "#328081", mute = "#5b6770";

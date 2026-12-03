@@ -39,7 +39,7 @@ t("appraisal bcc Alan", m.bcc.join() === "alanblood@summithomeloans.com");
 t("appraisal reply-to Dao", m.reply_to.join() === "dao@lrgcollective.com");
 t("request cannot add recipients", !JSON.stringify(m).includes("evil@x.com"));
 t("appraisal no Summit branding in body", !/NMLS|Equal Housing/.test(m.html));
-t("appraisal discloses copy", /Alan Blood at Summit Home Loans/.test(m.html));
+t("appraisal footer wording", /The attached PDF reports information you entered/.test(m.html) && /should be independently verified/.test(m.html));
 
 const n = sent.length;
 t("bad origin", (await call({ ...base, type: "appraisal", clientName: "P", clientEmail: "p@e.com" }, "https://evil.com")).status === 403);
