@@ -7,7 +7,8 @@ const env = { RESEND_API_KEY: "re_test", ALLOWED_ORIGINS: "https://lrgcollective
 const pdf = Buffer.from("%PDF-1.3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF").toString("base64");
 let sent = [];
 globalThis.fetch = async (url, init) => { sent.push({ url, init, body: JSON.parse(init.body) }); return new Response("{}", { status: 200 }); };
-const call = (body, origin = "https://lrgcollective.com") => worker.fetch(new Request("https://m.example/", { method: "POST", headers: { Origin: origin }, body: JSON.stringify(body) }), env);
+let ipn = 0;
+const call = (body, origin = "https://lrgcollective.com") => worker.fetch(new Request("https://m.example/", { method: "POST", headers: { Origin: origin, "CF-Connecting-IP": "10.0.0." + (++ipn % 250) }, body: JSON.stringify(body) }), env);
 let pass = 0, fail = 0; const t = (name, ok) => { ok ? pass++ : (fail++, console.log("FAIL", name)); };
 const base = { consent: { contact: true }, pdf, filename: "x.pdf" };
 
@@ -46,9 +47,18 @@ t("no consent", (await call({ ...base, consent: {}, type: "appraisal", clientNam
 t("not a pdf", (await call({ ...base, pdf: Buffer.from("hello world, not a pdf").toString("base64"), type: "appraisal", clientName: "P", clientEmail: "p@e.com" })).status === 400);
 t("bad email", (await call({ ...base, type: "appraisal", clientName: "P", clientEmail: "a@b.com,c@d.com" })).status === 400);
 t("header injection email", (await call({ ...base, type: "appraisal", clientName: "P", clientEmail: "a@b.com\nbcc:x@y.com" })).status === 400);
-t("html escaped", (await call({ ...base, type: "appraisal", clientName: "<img src=x onerror=1>", clientEmail: "p@e.com" }), !sent.at(-1).body.html.includes("<img src=x")));
+t("html escaped", (await call({ ...base, type: "appraisal", clientName: "<img src=x onerror=1>", clientEmail: "esc@e.com", agentKey: "dao-ly" }), !sent.at(-1).body.html.includes("<img src=x")));
 t("oversize pdf", (await call({ ...base, pdf: "A".repeat(4_200_000), type: "appraisal", clientName: "P", clientEmail: "p@e.com" })).status === 400);
 t("nothing sent on rejects", sent.length === n + 1);
+
+// Bot checks and send limits
+const k0 = sent.length;
+t("hidden field is dropped quietly", (await call({ ...base, type: "appraisal", clientName: "Bot", clientEmail: "bot1@e.com", agentKey: "dao-ly", hp: "http://spam" })).status === 200 && sent.length === k0);
+t("form sent too fast is dropped", (await call({ ...base, type: "appraisal", clientName: "Bot", clientEmail: "bot2@e.com", agentKey: "dao-ly", elapsed: 800 })).status === 200 && sent.length === k0);
+const one = e => call({ ...base, type: "appraisal", clientName: "Lim", clientEmail: e, agentKey: "dao-ly", elapsed: 9000 });
+const codes = []; for (let i = 0; i < 4; i++) codes.push((await one("same@e.com")).status);
+t("4th send to one recipient is stopped", codes.join() === "200,200,200,429");
+
 console.log(pass + " passed, " + fail + " failed");
 fs.writeFileSync("/home/claude/work/sample_appraisal.html", sent.find(s => s.body.tags?.[0].value === "appraisal").body.html);
 fs.writeFileSync("/home/claude/work/sample_financing.html", sent[0].body.html);

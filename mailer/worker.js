@@ -17,7 +17,19 @@ const cut = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const okEmail = s => /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/.test(s) && s.length <= 120;
 const list = s => String(s || "").split(",").map(x => x.trim()).filter(Boolean);
-const json = (obj, status, cors) => new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const json = (obj, status, cors) => new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+
+// Send limits that work without a Cloudflare KV binding. They live in memory, so a restart resets them,
+// which is fine for a small host. Each rule is: how many sends are allowed in an hour.
+const HITS = new Map();
+function over(key, max, now) {
+  const arr = (HITS.get(key) || []).filter(t => now - t < 3_600_000);
+  if (arr.length >= max) { HITS.set(key, arr); return true; }
+  arr.push(now); HITS.set(key, arr);
+  if (HITS.size > 5000) for (const [k, v] of HITS) if (!v.length || now - v[v.length - 1] > 3_600_000) HITS.delete(k);
+  return false;
+}
+const clientIp = req => req.headers.get("CF-Connecting-IP") || (req.headers.get("X-Forwarded-For") || "").split(",").map(x => x.trim()).filter(Boolean).pop() || "unknown";
 const longDate = d => d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Denver" });
 const parse = (s, fallback) => { try { return s ? JSON.parse(s) : fallback; } catch { return fallback; } };
 
@@ -46,6 +58,16 @@ export default {
     if (!client.first) return json({ ok: false, error: "missing_name" }, 400, cors);
     if (b.type === "appraisal" && !client.email) return json({ ok: false, error: "missing_email" }, 400, cors);
     if (b.type === "financing" && !client.email && !client.phone) return json({ ok: false, error: "missing_contact" }, 400, cors);
+
+    // Bot checks. A filled hidden field, or a form sent within 3 seconds of the page loading, is dropped quietly.
+    if (cut(b.hp, 20) || (Number.isFinite(+b.elapsed) && +b.elapsed < 3000)) return json({ ok: true }, 200, cors);
+
+    // Send limits that work on any host: 5 an hour per address and network, 10 an hour per network,
+    // 3 an hour to any one recipient, and 150 an hour in total.
+    {
+      const ip = clientIp(req), now = Date.now(), who = client.email || client.phone;
+      if (over("a:" + ip + ":" + who, 5, now) || over("i:" + ip, 10, now) || (client.email && over("e:" + client.email, 3, now)) || over("all", 150, now)) return json({ ok: false, error: "slow_down" }, 429, cors);
+    }
 
     // Send limit: 5 per hour for the same person and network address, when a KV binding is set.
     if (env.RATE) {
