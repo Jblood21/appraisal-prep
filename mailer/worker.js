@@ -127,28 +127,30 @@ const btn = (href, label, bg, fg, edge) => `<table role="presentation" cellpaddi
 const shell = (inner, bg) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head><body style="margin:0;padding:0;background:${bg}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${bg}"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff">${inner}</table></td></tr></table></body></html>`;
 
 /* ---------- appraisal packet: agent branding only (LRG look) ---------- */
+const APPRAISAL_INTRO = "Your packet is attached as a PDF. It holds the facts you entered about your home and a list of the papers to find before the appraiser visits.";
+const APPRAISAL_STEPS = ["Read the packet and fix anything that looks wrong.", "Find the papers it lists.", "Give the packet to your lender or the appraisal company when the appraisal is ordered, and ask how they want it."];
+const appraisalFoot = copiedTo => "This packet holds information you entered, shared through your agent. It has not been independently verified. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. Verify all information separately." + (copiedTo ? ` A copy of this message also went to ${copiedTo}, who provides this tool.` : "");
+const firstOf = c => String(c.first || "").split(/\s+/)[0] || "there";
 function appraisalHtml({ client, agent, privacy, copiedTo }) {
   const ink = "#0B1114", teal = "#328081", mute = "#5b6770";
-  const first = esc(client.first);
-  const steps = ["Read the packet and fix anything that looks wrong.", "Find the papers it lists.", "Give the packet to your lender or the appraisal company when the appraisal is ordered, and ask how they want it."];
+  const first = esc(firstOf(client));
+  const steps = APPRAISAL_STEPS;
   const inner = `
 <tr><td align="center" style="background:#040709;padding:28px 24px">${agent.logo ? `<img src="${esc(agent.logo)}" width="150" alt="${esc(agent.brokerage || agent.name)}" style="display:block;border:0;height:auto;max-width:150px;color:#FFFAEF;font:14px Arial,sans-serif">` : `<span style="font:300 20px Arial,Helvetica,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#FFFAEF">${esc(agent.brokerage || agent.name)}</span>`}</td></tr>
 <tr><td style="padding:40px 40px 8px;font:300 26px/1.25 Arial,Helvetica,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:${ink}">Your appraisal packet</td></tr>
-<tr><td style="padding:12px 40px 0;font:16px/1.6 Arial,Helvetica,sans-serif;color:${ink}"><p style="margin:0 0 12px">Hi ${first},</p>Your packet is attached as a PDF. It holds the facts you entered about your home and a list of the papers to find before the appraiser visits. ${esc(agent.name)} can answer questions about it.</td></tr>
+<tr><td style="padding:12px 40px 0;font:16px/1.6 Arial,Helvetica,sans-serif;color:${ink}"><p style="margin:0 0 12px">Hi ${first},</p>Your packet is attached as a PDF. It holds the facts you entered about your home and a list of the papers to find</td></tr>
 <tr><td style="padding:24px 40px 0;font:600 14px Arial,Helvetica,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:${teal}">What to do next</td></tr>
 <tr><td style="padding:8px 40px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0">${steps.map((t, i) => `<tr><td valign="top" style="padding:6px 14px 6px 0;font:600 16px Arial,sans-serif;color:${teal}">${i + 1}</td><td style="padding:6px 0;font:16px/1.55 Arial,Helvetica,sans-serif;color:${ink}">${esc(t)}</td></tr>`).join("")}</table></td></tr>
 ${agent.email ? `<tr><td style="padding:28px 40px 0">${btn("mailto:" + agent.email, "Email " + agent.name, teal, "#ffffff", teal)}</td></tr>` : ""}
 <tr><td style="padding:32px 40px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #D3E0E0"><tr><td style="padding-top:18px;font:16px/1.5 Arial,Helvetica,sans-serif;color:${ink}"><strong>${esc(agent.name)}</strong><br>${esc(agent.title || "")}${agent.title ? "<br>" : ""}${esc(agent.brokerage || "")}<br>${agent.phone ? esc(agent.phone) + "<br>" : ""}${agent.email ? `<a href="mailto:${esc(agent.email)}" style="color:${teal}">${esc(agent.email)}</a>` : ""}</td></tr></table></td></tr>
-<tr><td style="padding:28px 40px 36px;font:13px/1.55 Arial,Helvetica,sans-serif;color:${mute}">This packet is a summary of property information you entered. It is not an appraisal, inspection, legal advice or an opinion of value.${copiedTo ? ` A copy of this message also went to ${esc(copiedTo)}.` : ""}${privacy ? ` <a href="${esc(privacy)}" style="color:${mute}">Privacy policy</a>` : ""}</td></tr>`;
+<tr><td style="padding:28px 40px 36px;font:13px/1.55 Arial,Helvetica,sans-serif;color:${mute}">${esc(appraisalFoot(copiedTo))}${privacy ? ` <a href="${esc(privacy)}" style="color:${mute}">Privacy policy</a>` : ""}</td></tr>`;
   return shell(inner, "#F1F6F6");
 }
 function appraisalText({ client, agent, privacy, copiedTo }) {
-  return [`Hi ${client.first},`, "", "Your appraisal packet is attached as a PDF. It holds the facts you entered about your home and a list of the papers to find before the appraiser visits.", "", "What to do next",
-    "1. Read the packet and fix anything that looks wrong.", "2. Find the papers it lists.", "3. Give the packet to your lender or the appraisal company when the appraisal is ordered, and ask how they want it.", "",
+  return [`Hi ${firstOf(client)},`, "", APPRAISAL_INTRO, "", "What to do next", ...APPRAISAL_STEPS.map((t, i) => `${i + 1}. ${t}`), "",
     `${agent.name}${agent.title ? ", " + agent.title : ""}`, agent.brokerage || "", [agent.phone, agent.email].filter(Boolean).join(" | "), "",
-    "This packet is a summary of property information you entered. It is not an appraisal, inspection, legal advice or an opinion of value." + (copiedTo ? ` A copy of this message also went to ${copiedTo}.` : ""), privacy ? "Privacy policy: " + privacy : ""].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+    appraisalFoot(copiedTo), privacy ? "Privacy policy: " + privacy : ""].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
 }
-
 /* ---------- financing: Summit branding (Georgia and Arial, navy, one lime button) ---------- */
 function officerBlock(p) {
   return `<td valign="top" width="50%" style="padding:0 12px 0 0;font:15px/1.5 Arial,Helvetica,sans-serif;color:#1B2733"><span style="font:600 18px Georgia,'Times New Roman',serif;color:#13304B">${esc(p.name)}</span><br>${esc(p.title || "")}<br><span style="color:#5B6770">NMLS #${esc(p.nmls)}</span><br>${esc(p.phone)}<br><a href="mailto:${esc(p.email)}" style="color:#286BB5">${esc(p.email)}</a></td>`;
