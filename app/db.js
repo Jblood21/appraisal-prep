@@ -2,7 +2,7 @@
 export const SCHEMA = `
 create table if not exists users(
   id serial primary key, email text unique not null, pass text not null,
-  verified boolean not null default false, disabled boolean not null default false,
+  verified boolean not null default false, disabled boolean not null default false, approved boolean not null default false,
   slug text unique, name text not null default '', title text not null default '', brokerage text not null default '',
   phone text not null default '', license text not null default '', website text not null default '',
   photo text not null default '', logo text not null default '', created timestamptz not null default now());

@@ -256,7 +256,7 @@ async function authorize(){
   const body={type:"check",agentEmail:String(page.agentEmail||"").slice(0,120),agentKey:String(page.agentKey||"").slice(0,40),linkKey:String(q.get("agent")||"").slice(0,40)};
   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),75000);
   try{
-    const r=await fetch(__APT_MAILER__,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl.signal,credentials:"omit",referrerPolicy:"no-referrer"});
+    const r=await fetch(__APT_MAILER__,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl.signal,credentials:String(__APT_MAILER__).charAt(0)==="/"?"same-origin":"omit",referrerPolicy:"no-referrer"});
     const d=r.ok?await r.json():null;
     return d&&d.ok&&d.agent&&d.agent.key&&d.agent.name?d.agent:null;
   }catch(e){return null}finally{clearTimeout(t)}

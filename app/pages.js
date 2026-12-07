@@ -18,7 +18,7 @@ const input = (name, label, { type = "text", value = "", required = true, auto =
 
 export const landing = () => `
 <section class="intro"><div><h1>Your own appraisal prep page for your clients</h1>
-<p>Add your details and photo, then share one link. Sellers and buyers use it, and every page and PDF carries your name.</p>
+<p>Add your details and photo. Once approved, share one link. Sellers and buyers use it, and every page and PDF carries your name.</p>
 <p class="actions"><a class="btn" href="/signup">Create account</a><a class="btn alt" href="/login">Sign in</a></p></div>
 <ol class="steps"><li><b>Create your account</b><span>Email and password.</span></li><li><b>Add your details</b><span>Photo, brokerage, phone and logo.</span></li><li><b>Share your link</b><span>Or place it on your website.</span></li></ol></section>`;
 
@@ -56,14 +56,15 @@ ${picture("logo", "Company logo", u.logo, "Use a light or white version. It sits
 <p class="hint">Client emails go to you at <b>${esc(u.email)}</b>.</p>
 <button class="btn">${first ? "Create my page" : "Save"}</button></form>`;
 
-export const dashboard = ({ u, link, snippet, canVerify, msg = "" }) => `<h1>Your page is ready</h1>${note(msg)}
+export const dashboard = ({ u, link, snippet, canVerify, live, msg = "" }) => `<h1>${live || u.disabled ? "Your page is ready" : "Waiting for approval"}</h1>${note(msg)}
+${!live && !u.disabled ? '<p class="note warn">Only you can see your page until it is approved. You can preview it now.</p>' : ""}
 ${u.disabled ? note("This account is turned off, so your page is not available.", true) : ""}
 ${!u.verified ? `<div class="note warn"><p>Confirm your email to turn on emailing packets from your page.${canVerify ? "" : " Email is not set up on this site yet."}</p>${canVerify ? '<form method="post" action="/verify/send"><button class="btn small">Send the confirmation email</button></form>' : ""}</div>` : ""}
 <section class="card"><h2>Share your link</h2><div class="copy"><input readonly value="${esc(link)}" aria-label="Your link"><button type="button" class="btn small" data-copy>Copy</button></div>
 <p class="actions"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Open my page</a><a class="btn alt" href="/profile">Edit my details</a></p></section>
 <section class="card"><h2>Put it on your website or Lofty</h2><p>Paste this into an embed or HTML block.</p><div class="copy"><textarea readonly rows="4" aria-label="Embed code">${esc(snippet)}</textarea><button type="button" class="btn small" data-copy>Copy</button></div></section>`;
 
-export const adminList = rows => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.disabled ? "Off" : r.verified ? "On" : "Email not confirmed"}</td><td><form method="post"><input type="hidden" name="id" value="${r.id}"><button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form></td></tr>`).join("")}</tbody></table></div>`;
+export const adminList = rows => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.disabled ? "Off" : !r.approved ? "Waiting for approval" : r.verified ? "On" : "Email not confirmed"}</td><td><form method="post" class="actions"><input type="hidden" name="id" value="${r.id}">${!r.approved && !r.disabled ? '<button class="btn small" name="do" value="approve">Approve</button>' : ""}<button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form></td></tr>`).join("")}</tbody></table></div>`;
 
 export const message = (title, text) => `<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a class="btn" href="/">Continue</a></p>`;
 

@@ -80,13 +80,22 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
 
   const imgUrl = (u, kind) => u[kind] ? `${base}/img/${u.slug}/${kind}?v=${sha(u[kind]).slice(0, 8)}` : "";
 
+  // A page is public only once the owner approves it. The agent and the owner can preview it before that.
+  const isOwner = u => !!u && u.verified && admins.includes(u.email);
+  const live = u => !u.disabled && (u.approved || isOwner(u));
+  const canSee = (u, viewer) => !!u && (live(u) || (!u.disabled && !!viewer && (viewer.id === u.id || isOwner(viewer))));
+  const viewerOf = async req => {
+    const sid = /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie || "")?.[1];
+    return sid ? (await q("select u.* from sessions s join users u on u.id=s.user_id where s.hash=$1 and s.expires>now()", [sha(sid)]))[0] : null;
+  };
+
   // The mailer code is the same one the single-agent site uses. It is given a roster holding only this agent.
   async function mail(req, raw, origin) {
     let b; try { b = JSON.parse(raw); } catch { return new Response('{"ok":false}', { status: 400 }); }
     const slug = String(b.agentKey || b.linkKey || "").slice(0, 40);
-    const u = (await q("select * from users where slug=$1 and not disabled", [slug]))[0];
-    if (!u) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
-    if (b.type !== "check" && !u.verified) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
+    const u = (await q("select * from users where slug=$1", [slug]))[0];
+    if (!canSee(u, await viewerOf(req))) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
+    if (b.type !== "check" && !(u.verified && live(u))) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
     const agent = {
       name: u.name, title: u.title, brokerage: u.brokerage, email: u.email, phone: u.phone, license: u.license, website: u.website,
       fromName: `${u.name} | ${u.brokerage}`.replace(/[<>"@,;]/g, ""), photo: imgUrl(u, "photo"), logo: imgUrl(u, "logo"), uiLogo: imgUrl(u, "logo"), pdfLogo: u.logo, active: true
@@ -123,14 +132,15 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         if (asset && files.includes(asset)) return send(200, fs.readFileSync(assets + asset), "text/javascript", { "cache-control": "max-age=300" });
         const img = /^\/img\/([a-z0-9-]+)\/(photo|logo)$/.exec(path);
         if (img) {
-          const u = (await q("select photo,logo from users where slug=$1 and not disabled", [img[1]]))[0];
-          const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(u?.[img[2]] || "");
-          return m ? send(200, Buffer.from(m[2], "base64"), m[1], { "cache-control": "max-age=86400" }) : send(404, "Not found", "text/plain");
+          const u = (await q("select * from users where slug=$1", [img[1]]))[0];
+          if (!canSee(u, await viewerOf(req))) return send(404, "Not found", "text/plain");
+          const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(u[img[2]] || "");
+          return m ? send(200, Buffer.from(m[2], "base64"), m[1], { "cache-control": live(u) ? "max-age=86400" : "no-store" }) : send(404, "Not found", "text/plain");
         }
         const a = /^\/a\/([a-z0-9-]+)\/?$/.exec(path);
         if (a) {
-          const u = (await q("select name,slug from users where slug=$1 and not disabled", [a[1]]))[0];
-          return u ? send(200, P.clientPage(u.name, u.slug, script)) : send(404, P.page("Not found", P.message("This page is not available", "Check the link with the person who sent it."), { narrow: true }));
+          const u = (await q("select * from users where slug=$1", [a[1]]))[0];
+          return canSee(u, await viewerOf(req)) ? send(200, P.clientPage(u.name, u.slug, script)) : send(404, P.page("Not found", P.message("This page is not available", "Check the link with the person who sent it."), { narrow: true }));
         }
       }
 
@@ -151,8 +161,8 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       const form = new URLSearchParams(raw);
       const field = (k, n = 120) => String(form.get(k) || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
       const sid = /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie || "")?.[1];
-      const user = sid ? (await q("select u.* from sessions s join users u on u.id=s.user_id where s.hash=$1 and s.expires>now()", [sha(sid)]))[0] : null;
-      const admin = !!user && user.verified && admins.includes(user.email);
+      const user = await viewerOf(req);
+      const admin = isOwner(user);
       const view = (title, body, narrow = true, status = 200) => send(status, P.page(title, body, { user, temporary: db.temporary, narrow, admin }), undefined, { "content-security-policy": "default-src 'self'; img-src 'self' data: blob: " + base + "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'" });
       const cookie = (v, age) => ({ "set-cookie": `sid=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? "; Secure" : ""}` });
       const signIn = async (id, to) => {
@@ -237,13 +247,14 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         const slug = user.slug || await newSlug(u.name);
         await q("update users set slug=$1,name=$2,title=$3,brokerage=$4,phone=$5,license=$6,website=$7,photo=$8,logo=$9 where id=$10",
           [slug, u.name, u.title, u.brokerage, u.phone, u.license, u.website, u.photo, u.logo, user.id]);
+        if (!user.slug && !live(user)) for (const to of admins) await sendMail(to, "New agent waiting for approval", `${u.name} (${u.brokerage}) is waiting for approval:`, base + "/admin");
         return go("/dashboard");
       }
       if (path === "/dashboard") {
         if (!user.slug) return go("/profile");
         const sent = url.searchParams.get("sent");
         return view("My page", P.dashboard({
-          u: user, link: `${base}/a/${user.slug}`, canVerify: canEmail,
+          u: user, live: live(user), link: `${base}/a/${user.slug}`, canVerify: canEmail,
           snippet: `<script src="${base}/embed.js" data-agent="${user.slug}"></script>`,
           msg: sent === "1" ? "Confirmation email sent. Check your inbox." : sent === "0" ? "The email could not be sent. Try again later." : ""
         }));
@@ -251,10 +262,14 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       // admin
       if (!admin) return view("Not found", P.message("Page not found", "That address does not exist."), true, 404);
       if (method === "POST") {
-        await q("update users set disabled=not disabled where id=$1 and id<>$2", [parseInt(field("id"), 10) || 0, user.id]);
+        const id = parseInt(field("id"), 10) || 0;
+        if (field("do") === "approve") {
+          const a = (await q("update users set approved=true where id=$1 and not approved returning email,slug", [id]))[0];
+          if (a?.slug) await sendMail(a.email, "Your page is live", "Your Appraisal Prep page is approved. Share this link:", `${base}/a/${a.slug}`);
+        } else await q("update users set disabled=not disabled where id=$1 and id<>$2", [id, user.id]);
         return go("/admin");
       }
-      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled from users order by created desc limit 500")), false);
+      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled,approved from users order by created desc limit 500")), false);
     } catch (e) {
       console.error("request failed:", e && e.code || e && e.name);
       if (!res.headersSent) send(500, "Something went wrong. Try again.", "text/plain");

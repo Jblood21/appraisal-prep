@@ -2,7 +2,7 @@
 
 ## Accounts site (`app/`)
 Agents sign up, add their details and photo, and get their own link at `/a/<name>`. `npm run build:app` then `npm run start:app`.
-Settings: `DATABASE_URL` (without it accounts are erased on restart), `RESEND_API_KEY`, `FROM_ADDRESS`, `ADMIN_EMAILS` (owner, can turn accounts off), `BASE_URL` (set when a custom domain is attached), `FINANCE_TO`, `FINANCE_REPLY_TO`, `PACKET_BCC`, `SUMMIT`.
+Settings: `DATABASE_URL` (without it accounts are erased on restart), `RESEND_API_KEY`, `FROM_ADDRESS`, `ADMIN_EMAILS` (owner, approves new agents and can turn accounts off; a new page is public only after approval), `BASE_URL` (set when a custom domain is attached), `FINANCE_TO`, `FINANCE_REPLY_TO`, `PACKET_BCC`, `SUMMIT`.
 
 One source (`src/`), one build, a locked widget and its mailer.
 
