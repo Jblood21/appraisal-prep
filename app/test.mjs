@@ -16,7 +16,14 @@ globalThis.fetch = async (url, init) => String(url).includes("api.resend.com") ?
 
 const PORT = 8791, BASE = `http://localhost:${PORT}`;
 const env = { PORT, BASE_URL: BASE, RESEND_API_KEY: "re_test", FROM_ADDRESS: "noreply@example.com", FINANCE_TO: "officer@example.com", SUMMIT: "{}", ADMIN_EMAILS: "boss@example.com" };
-const server = http.createServer(await createApp({ env })).listen(PORT);
+let db;
+if (process.env.PG) {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const { SCHEMA } = await import("./db.js");
+  const pg = new PGlite(); await pg.exec(SCHEMA);
+  db = { temporary: true, q: async (sql, args) => (await pg.query(sql, args)).rows };
+}
+const server = http.createServer(await createApp({ env, db })).listen(PORT);
 const shots = process.env.SHOTS || path.join(root, ".app", "shots");
 fs.mkdirSync(shots, { recursive: true });
 

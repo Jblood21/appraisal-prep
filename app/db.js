@@ -1,5 +1,5 @@
-// Postgres when DATABASE_URL is set. Without it, a built-in Postgres that is erased on restart (testing only).
-const SCHEMA = `
+// Postgres when DATABASE_URL is set. Without it, Node's built-in SQLite in memory, erased on restart (testing only).
+export const SCHEMA = `
 create table if not exists users(
   id serial primary key, email text unique not null, pass text not null,
   verified boolean not null default false, disabled boolean not null default false,
@@ -18,8 +18,11 @@ export async function openDb(url = process.env.DATABASE_URL) {
     await pool.query(SCHEMA);
     return { temporary: false, q: async (sql, args) => (await pool.query(sql, args)).rows };
   }
-  const { PGlite } = await import("@electric-sql/pglite");
-  const db = new PGlite();
-  await db.exec(SCHEMA);
-  return { temporary: true, q: async (sql, args) => (await db.query(sql, args)).rows };
+  // A full Postgres in memory is too big for a small host, so test mode uses SQLite with the same queries.
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  db.function("now", () => new Date().toISOString());
+  db.exec("pragma foreign_keys=on;" + SCHEMA.replace("serial primary key", "integer primary key autoincrement").replace("default now()", "default current_timestamp"));
+  const plain = v => v instanceof Date ? v.toISOString() : v;
+  return { temporary: true, q: async (sql, args = []) => db.prepare(sql.replace(/\$(\d+)/g, "?$1")).all(...args.map(plain)) };
 }
