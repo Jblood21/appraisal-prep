@@ -27,10 +27,10 @@ export const signup = ({ error = "", email = "" } = {}) => `<h1>Create account</
 ${input("password", "Password", { type: "password", auto: "new-password", min: 10, hint: "At least 10 characters." })}
 <button class="btn">Create account</button></form><p class="alt-link">Already have an account? <a href="/login">Sign in</a></p>`;
 
-export const login = ({ error = "", msg = "", email = "" } = {}) => `<h1>Sign in</h1>${note(msg)}${note(error, true)}
+export const login = ({ error = "", msg = "", email = "" } = {}) => `<div class="split"><img src="/login.jpg" alt="An appraiser with a tablet and measuring tool in a bright living room"><div><h1>Sign in</h1>${note(msg)}${note(error, true)}
 <form method="post" class="card">${input("email", "Email", { type: "email", value: email, auto: "email" })}
 ${input("password", "Password", { type: "password", auto: "current-password" })}
-<button class="btn">Sign in</button></form><p class="alt-link"><a href="/forgot">Forgot password</a> · <a href="/signup">Create account</a></p>`;
+<button class="btn">Sign in</button></form><p class="alt-link"><a href="/forgot">Forgot password</a> · <a href="/signup">Create account</a></p></div></div>`;
 
 export const forgot = ({ msg = "" } = {}) => `<h1>Reset your password</h1>${note(msg)}
 <form method="post" class="card">${input("email", "Email", { type: "email", auto: "email" })}<button class="btn">Email me a link</button></form>`;

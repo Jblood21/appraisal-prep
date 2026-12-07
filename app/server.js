@@ -124,6 +124,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       if (method === "GET") {
         if (path === "/health" || path === "/api/mail/health") return send(200, "ok", "text/plain");
         if (path === "/site.css") return send(200, fs.readFileSync(here("site.css")), "text/css", { "cache-control": "max-age=300" });
+        if (path === "/login.jpg") return send(200, fs.readFileSync(here("login.jpg")), "image/jpeg", { "cache-control": "max-age=86400" });
         if (path === "/form.js") return send(200, fs.readFileSync(here("form.js")), "text/javascript", { "cache-control": "max-age=300" });
         // Reads the agent from the page element, so the page needs no inline script.
         if (path === "/assets/boot.js") return send(200, 'window.APPRAISAL_PREP_CONFIG={chrome:"full",agentKey:document.getElementById("apt-root").dataset.agent};', "text/javascript", { "cache-control": "max-age=300" });
@@ -188,9 +189,9 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         return signIn(made.id, "/profile");
       }
       if (path === "/login") {
-        if (method === "GET") return user ? go("/dashboard") : view("Sign in", P.login({ msg: url.searchParams.get("reset") ? "Password saved. Sign in with it now." : "" }));
+        if (method === "GET") return user ? go("/dashboard") : view("Sign in", P.login({ msg: url.searchParams.get("reset") ? "Password saved. Sign in with it now." : "" }), false);
         const email = field("email").toLowerCase(), pass = String(form.get("password") || "").slice(0, 200);
-        const fail = error => view("Sign in", P.login({ error, email }), true, 401);
+        const fail = error => view("Sign in", P.login({ error, email }), false, 401);
         if (tooMany("login:" + ip, 30) || tooMany("login:" + email, 10)) return fail("Too many tries. Wait an hour and try again.");
         const u = (await q("select * from users where email=$1", [email]))[0];
         if (!(await checkPass(pass, u ? u.pass : DUMMY)) || !u) return fail("That email and password do not match.");
