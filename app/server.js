@@ -26,11 +26,11 @@ async function checkPass(pass, stored) {
 const DUMMY = await hashPass("no-such-account"); // keeps a missing account as slow as a wrong password
 
 const hits = new Map();
-function tooMany(key, max) {
-  const now = Date.now(), arr = (hits.get(key) || []).filter(t => now - t < 3_600_000);
+function tooMany(key, max, span = 3_600_000) {
+  const now = Date.now(), arr = (hits.get(key) || []).filter(t => now - t < span);
   if (arr.length >= max) return true;
   arr.push(now); hits.set(key, arr);
-  if (hits.size > 10000) hits.clear();
+  if (hits.size > 10000) for (const [k, v] of hits) if (now - v[v.length - 1] > 3_600_000 && !k.startsWith("sends:")) hits.delete(k);
   return false;
 }
 
@@ -96,6 +96,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
     const u = (await q("select * from users where slug=$1", [slug]))[0];
     if (!canSee(u, await viewerOf(req))) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
     if (b.type !== "check" && !(u.verified && live(u))) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
+    if (b.type !== "check" && tooMany("sends:" + u.id, 25, 86_400_000)) return new Response('{"ok":false,"error":"slow_down"}', { status: 429 });
     const agent = {
       name: u.name, title: u.title, brokerage: u.brokerage, email: u.email, phone: u.phone, license: u.license, website: u.website,
       fromName: `${u.name} | ${u.brokerage}`.replace(/[<>"@,;]/g, ""), photo: imgUrl(u, "photo"), logo: imgUrl(u, "logo"), uiLogo: imgUrl(u, "logo"), pdfLogo: u.logo, active: true
@@ -106,6 +107,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       { ...env, ROSTER_URL: "", AGENTS: JSON.stringify({ [slug]: agent }), ALLOWED_ORIGINS: origin, PRIVACY_URL: env.PRIVACY_URL || "" });
   }
 
+  let busy = 0;
   return async function handle(req, res) {
     const send = (status, body, type = "text/html; charset=utf-8", extra = {}) => {
       res.writeHead(status, { "content-type": type, "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "cache-control": "no-store", ...extra });
@@ -148,7 +150,11 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       let raw = "";
       if (method === "POST") {
         const chunks = []; let size = 0;
-        for await (const c of req) { size += c.length; if (size > 6 * 1024 * 1024) return send(413, "Too large", "text/plain"); chunks.push(c); }
+        const max = path === "/api/mail" ? 4_600_000 : path === "/profile" ? 2_000_000 : 10_000;
+        const big = max > 10_000;
+        if (big && busy >= 4) return send(503, "Busy. Try again in a moment.", "text/plain");
+        if (big) { busy++; res.once("close", () => busy--); }
+        for await (const c of req) { size += c.length; if (size > max) return send(413, "Too large", "text/plain"); chunks.push(c); }
         raw = Buffer.concat(chunks).toString("utf8");
       }
       if (path === "/api/mail") {
@@ -180,7 +186,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         if (method === "GET") return view("Create account", P.signup());
         const email = field("email").toLowerCase(), pass = String(form.get("password") || "");
         const fail = error => view("Create account", P.signup({ error, email }), true, 400);
-        if (tooMany("signup:" + ip, 10)) return fail("Too many tries. Wait an hour and try again.");
+        if (tooMany("signup:" + ip, 10) || tooMany("signup:all", 60)) return fail("Too many tries. Wait an hour and try again.");
         if (!okEmail(email)) return fail("Enter a working email address.");
         if (pass.length < 10 || pass.length > 200) return fail("Use a password with at least 10 characters.");
         const made = (await q("insert into users(email,pass) values($1,$2) on conflict(email) do nothing returning *", [email, await hashPass(pass)]))[0];
@@ -192,7 +198,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         if (method === "GET") return user ? go("/dashboard") : view("Sign in", P.login({ msg: url.searchParams.get("reset") ? "Password saved. Sign in with it now." : "" }), false);
         const email = field("email").toLowerCase(), pass = String(form.get("password") || "").slice(0, 200);
         const fail = error => view("Sign in", P.login({ error, email }), false, 401);
-        if (tooMany("login:" + ip, 30) || tooMany("login:" + email, 10)) return fail("Too many tries. Wait an hour and try again.");
+        if (tooMany("login:" + ip, 30) || tooMany("login:" + email + ":" + ip, 10) || tooMany("login:" + email, 100)) return fail("Too many tries. Wait an hour and try again.");
         const u = (await q("select * from users where email=$1", [email]))[0];
         if (!(await checkPass(pass, u ? u.pass : DUMMY)) || !u) return fail("That email and password do not match.");
         return signIn(u.id, u.slug ? "/dashboard" : "/profile");
@@ -222,7 +228,10 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         return go("/login?reset=1");
       }
       if (path === "/verify" && method === "GET") {
-        const id = await useToken(url.searchParams.get("t"), "verify");
+        const t = String(url.searchParams.get("t") || "");
+        const owner = (await q("select user_id from tokens where hash=$1 and kind=$2 and expires>now()", [sha(t), "verify"]))[0]?.user_id;
+        if (owner && owner !== user?.id) return view("Email", P.message("Sign in to confirm", "Sign in to your account, then open the link in your email again."), true, 401);
+        const id = await useToken(t, "verify");
         if (id) await q("update users set verified=true where id=$1", [id]);
         return view("Email", P.message(id ? "Email confirmed" : "That link has expired", id ? "Your page can now email packets." : "Sign in and send a new one."), true, id ? 200 : 400);
       }
@@ -249,6 +258,8 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         await q("update users set slug=$1,name=$2,title=$3,brokerage=$4,phone=$5,license=$6,website=$7,photo=$8,logo=$9 where id=$10",
           [slug, u.name, u.title, u.brokerage, u.phone, u.license, u.website, u.photo, u.logo, user.id]);
         if (!user.slug && !live(user)) for (const to of admins) await sendMail(to, "New agent waiting for approval", `${u.name} (${u.brokerage}) is waiting for approval:`, base + "/admin");
+        if (user.approved && ["name", "brokerage", "photo", "logo"].some(k => u[k] !== user[k]) && !tooMany("changed:" + user.id, 3))
+          for (const to of admins) await sendMail(to, "An approved agent changed their page", `${u.name} (${u.brokerage}) changed their name, brokerage or pictures:`, `${base}/a/${slug}`);
         return go("/dashboard");
       }
       if (path === "/dashboard") {
@@ -270,7 +281,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         } else await q("update users set disabled=not disabled where id=$1 and id<>$2", [id, user.id]);
         return go("/admin");
       }
-      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled,approved from users order by created desc limit 500")), false);
+      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled,approved from users order by approved, created desc limit 500")), false);
     } catch (e) {
       console.error("request failed:", e && e.code || e && e.name);
       if (!res.headersSent) send(500, "Something went wrong. Try again.", "text/plain");

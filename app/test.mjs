@@ -62,6 +62,9 @@ const stranger = await person();
 t("an unapproved page is hidden from the public", (await stranger.goto(BASE + "/a/jane-testagent")).status() === 404 && (await stranger.goto(BASE + "/img/jane-testagent/photo")).status() === 404);
 await a.goto(BASE + "/a/jane-testagent"); await a.waitForSelector("#apt-root h1");
 t("the agent can preview before approval", (await a.locator("#apt-root").innerText()).includes("Jane Testagent"));
+const scanner = await person();
+await scanner.goto(mailLink(0));
+t("opening the link while signed out confirms nothing", (await scanner.locator("main").innerText()).includes("Sign in to confirm"));
 await a.goto(mailLink(0));
 t("confirmation link works", (await a.locator("main").innerText()).includes("Email confirmed"));
 const early = () => realFetch(BASE + "/api/mail", { method: "POST", headers: { Origin: BASE, "Content-Type": "application/json" }, body: JSON.stringify({ type: "appraisal", agentKey: "jane-testagent", clientName: "Pat", clientEmail: "early@example.com", consent: { contact: true }, pdf: Buffer.from("%PDF-1.3\n").toString("base64") }) });
@@ -95,6 +98,34 @@ const packet = () => ({ type: "appraisal", agentKey: "jane-testagent", clientNam
 const before = sent.length;
 const sentOk = await post(packet());
 t("packet email goes from and copies that agent", sentOk.status === 200 && sent[before].from.startsWith("Jane Testagent") && sent[before].cc.join() === "jane@example.com");
+// the same send a client makes, through the real screens
+const walker = await person();
+await walker.goto(BASE + "/a/jane-testagent"); await walker.waitForSelector("#apt-root h1");
+await walker.click("[data-act=startSeller]");
+for (let i = 0; i < 40 && !(await walker.locator("#mpForm").count()); i++) {
+  const next = walker.locator("#apt-root [data-act=next]:visible, #apt-root [data-act=skip]:visible").first();
+  if (!(await next.count())) break;
+  await next.click();
+}
+const reached = await walker.locator("#mpForm").count();
+let walked = false;
+if (reached) {
+  await walker.waitForTimeout(3200);
+  await walker.fill("#f_ui_mp_name", "Pat Client"); await walker.fill("#f_ui_mp_email", "walk@example.com");
+  const n = sent.length;
+  await walker.click("#mpGo");
+  walked = await walker.locator(".callout.ok", { hasText: "Sent." }).waitFor({ timeout: 20000 }).then(() => sent.length === n + 1 && sent[n].attachments[0].content.length > 5000, () => false);
+  if (walked) fs.writeFileSync(path.join(shots, "packet.pdf"), Buffer.from(sent[n].attachments[0].content, "base64"));
+}
+await shot(walker, "8-sent");
+await walker.click("[data-go=fin]");
+await walker.fill("#f_ui_fin_first", "Pat"); await walker.fill("#f_ui_fin_last", "Client"); await walker.fill("#f_ui_fin_email", "fin@example.com");
+await walker.selectOption("#f_ui_fin_goal", { index: 1 });
+await walker.check("#finConsent");
+const m = sent.length;
+await walker.click("#finGo");
+t("a financing request sends and says so", await walker.locator("#v-fin .callout.ok", { hasText: "Your request was sent" }).waitFor({ timeout: 20000 }).then(() => sent.length === m + 1 && sent[m].cc.join() === "officer@example.com", () => false));
+t("a client can fill the form and email the packet from the screen", walked);
 t("another site cannot use the mailer", (await post(packet(), "https://evil.test")).status === 403);
 
 await b.goto(BASE + "/admin");

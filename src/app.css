@@ -380,7 +380,7 @@ html.apt-lock,html.apt-lock body{overflow:visible}}
 .lrg-appraisal .choices{margin-top:var(--sp-5)}
 .lrg-appraisal .choice{box-shadow:none;border:1px solid var(--lrg-line);border-top:3px solid var(--lrg-accent)}
 .lrg-appraisal .choice h2{font-weight:400;text-transform:uppercase;letter-spacing:.04em;font-size:1.375rem}
-.lrg-appraisal .callout{display:none}
+.lrg-appraisal .callout[role="note"]{display:none}
 .lrg-appraisal .hero{grid-template-columns:1fr!important}
 .lrg-appraisal .hero h1{font-size:clamp(1.9rem,4.6vw,3rem)}
 .lrg-appraisal .top .face.mono{background:transparent!important;border-color:var(--lrg-accent-on-dark)!important;color:var(--lrg-accent-on-dark)!important}
