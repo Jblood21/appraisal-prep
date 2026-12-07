@@ -1,4 +1,11 @@
 // Server-rendered pages for agents: landing, sign in, sign up, profile, dashboard, admin.
+import fs from "node:fs";
+import crypto from "node:crypto";
+
+// The address changes when the file changes, so a browser never pairs a new page with an old stylesheet.
+const ver = f => crypto.createHash("sha256").update(fs.readFileSync(new URL(f, import.meta.url))).digest("hex").slice(0, 8);
+const CSS = "/site.css?v=" + ver("site.css"), JS = "/form.js?v=" + ver("form.js");
+
 export const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 export function page(title, body, { user = null, temporary = false, narrow = false, admin = false } = {}) {
@@ -6,10 +13,10 @@ export function page(title, body, { user = null, temporary = false, narrow = fal
     ? `<a href="/dashboard">My page</a><a href="/profile">My details</a>${admin ? '<a href="/admin">Accounts</a>' : ""}<form method="post" action="/logout"><button class="link">Sign out</button></form>`
     : `<a href="/login">Sign in</a><a class="btn small" href="/signup">Create account</a>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} | Appraisal Prep</title><link rel="stylesheet" href="/site.css"></head><body>
+<title>${esc(title)} | Appraisal Prep</title><link rel="stylesheet" href="${CSS}"></head><body>
 <header class="bar"><a class="mark" href="/">Appraisal Prep</a><nav>${nav}</nav></header>
 ${temporary ? '<p class="test">Test mode: accounts are erased when the site restarts.</p>' : ""}
-<main class="${narrow ? "narrow" : ""}">${body}</main><script src="/form.js"></script></body></html>`;
+<main class="${narrow ? "narrow" : ""}">${body}</main><script src="${JS}"></script></body></html>`;
 }
 
 const note = (msg, bad) => msg ? `<p class="note${bad ? " bad" : ""}" role="${bad ? "alert" : "status"}">${esc(msg)}</p>` : "";
