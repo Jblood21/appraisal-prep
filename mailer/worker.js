@@ -90,8 +90,8 @@ export default {
     if (b.type === "check") {
       const hit = identify(await roster(env), origin, b);
       if (!hit) return json({ ok: false, error: "not_available" }, 403, cors);
-      const { name, title, brokerage, phone, email, license, website, photo } = hit.a;
-      return json({ ok: true, agent: { key: hit.key, name, title, brokerage, phone, email, license, website, photo } }, 200, cors);
+      const { name, title, brokerage, phone, email, license, website, photo, uiLogo, pdfLogo } = hit.a;
+      return json({ ok: true, agent: { key: hit.key, name, title, brokerage, phone, email, license, website, photo, uiLogo, pdfLogo } }, 200, cors);
     }
     if (b.type !== "financing" && b.type !== "appraisal") return json({ ok: false, error: "bad_type" }, 400, cors);
     if (!b.consent || b.consent.contact !== true) return json({ ok: false, error: "consent_required" }, 400, cors);

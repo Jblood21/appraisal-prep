@@ -1,0 +1,114 @@
+// Real browser against the real server and the built-in database. Email calls are answered here.
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+execFileSync(process.execPath, ["app/build.mjs"], { cwd: root });
+const { createApp } = await import("./server.js");
+
+const sent = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => String(url).includes("api.resend.com") ? (sent.push(JSON.parse(init.body)), new Response("{}")) : realFetch(url, init);
+
+const PORT = 8791, BASE = `http://localhost:${PORT}`;
+const env = { PORT, BASE_URL: BASE, RESEND_API_KEY: "re_test", FROM_ADDRESS: "noreply@example.com", FINANCE_TO: "officer@example.com", SUMMIT: "{}", ADMIN_EMAILS: "boss@example.com" };
+const server = http.createServer(await createApp({ env })).listen(PORT);
+const shots = process.env.SHOTS || path.join(root, ".app", "shots");
+fs.mkdirSync(shots, { recursive: true });
+
+let pass = 0, fail = 0;
+const t = (name, ok) => { ok ? pass++ : fail++; console.log((ok ? "ok   " : "FAIL ") + name); };
+const browser = await chromium.launch({ channel: process.env.APT_BROWSER || "chrome" });
+const person = async (width = 1280) => { const c = await browser.newContext({ viewport: { width, height: 900 } }); const p = await c.newPage(); p.errors = []; p.on("pageerror", e => p.errors.push(e.message)); return p; };
+const shot = (p, n) => p.screenshot({ path: path.join(shots, n + ".png"), fullPage: true });
+const mailLink = i => sent[i].text.split("\n\n")[1];
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP8z4AfMOGVHVnSAEH9AQ/wfZuWAAAAAElFTkSuQmCC", "base64");
+
+async function join(p, email, name, company) {
+  await p.goto(BASE + "/signup");
+  await p.fill("[name=email]", email);
+  await p.fill("[name=password]", "long-test-password");
+  await p.click("main button");
+  await p.waitForURL("**/profile");
+  await p.fill("[name=name]", name);
+  await p.fill("[name=brokerage]", company);
+  await p.fill("[name=phone]", "801-555-0111");
+}
+
+const a = await person();
+await a.goto(BASE + "/"); await shot(a, "1-landing");
+await join(a, "jane@example.com", "Jane Testagent", "Testco Realty");
+const pics = a.locator(".pic input[type=file]");
+await pics.nth(0).setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+await pics.nth(1).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
+await a.waitForFunction(() => [...document.querySelectorAll(".pic input[type=hidden]")].every(i => i.value));
+await shot(a, "2-profile");
+await a.click("main button");
+await a.waitForURL("**/dashboard"); await shot(a, "3-dashboard");
+t("sign up, profile and dashboard work", (await a.getByLabel("Your link").inputValue()).endsWith("/a/jane-testagent"));
+t("a confirmation email was sent", sent.length === 1 && sent[0].to[0] === "jane@example.com");
+
+const client = await person();
+await client.goto(BASE + "/a/jane-testagent");
+await client.waitForSelector("#apt-root h1");
+let text = await client.locator("#apt-root").innerText();
+t("client page shows the agent and no other brand", text.includes("Jane Testagent") && !/Dao|LRG/.test(text));
+t("photo and logo load", await client.evaluate(() => [...document.querySelectorAll("#apt-root img")].length >= 2 && [...document.querySelectorAll("#apt-root img")].every(i => i.complete && i.naturalWidth > 0)));
+await shot(client, "4-client");
+const phone = await person(390);
+await phone.goto(BASE + "/a/jane-testagent"); await phone.waitForSelector("#apt-root h1"); await shot(phone, "5-client-phone");
+t("phone layout does not scroll sideways", await phone.evaluate(() => document.documentElement.scrollWidth <= 390));
+await phone.goto(BASE + "/signup"); await shot(phone, "6-signup-phone");
+
+const post = (body, origin = BASE) => realFetch(BASE + "/api/mail", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const packet = () => ({ type: "appraisal", agentKey: "jane-testagent", clientName: "Pat", clientEmail: `pat${Math.random().toString(36).slice(2)}@example.com`, consent: { contact: true }, pdf: Buffer.from("%PDF-1.3\n").toString("base64") });
+t("no email goes out before the agent confirms", (await post(packet())).status === 403 && sent.length === 1);
+await a.goto(mailLink(0));
+t("confirmation link works", (await a.locator("main").innerText()).includes("Email confirmed"));
+const sentOk = await post(packet());
+t("packet email goes from and copies that agent", sentOk.status === 200 && sent[1].from.startsWith("Jane Testagent") && sent[1].cc.join() === "jane@example.com");
+t("another site cannot use the mailer", (await post(packet(), "https://evil.test")).status === 403);
+
+const b = await person();
+await join(b, "boss@example.com", "Jane Testagent", "Second Co");
+await b.click("main button"); await b.waitForURL("**/dashboard");
+t("same name gets its own link", (await b.getByLabel("Your link").inputValue()).endsWith("/a/jane-testagent-2"));
+t("one agent cannot open the account list", (await a.goto(BASE + "/admin")).status() === 404);
+t("an unconfirmed owner email gets no admin access", (await b.goto(BASE + "/admin")).status() === 404);
+await b.goto(mailLink(2));
+await b.goto(BASE + "/admin"); await shot(b, "7-admin");
+await b.locator("tr", { hasText: "jane@example.com" }).locator("button").click();
+t("owner can turn an account off", (await client.goto(BASE + "/a/jane-testagent")).status() === 404 && (await post(packet())).status === 403);
+
+const c = await person();
+await c.goto(BASE + "/dashboard");
+t("signed out visitors are sent to sign in", c.url().endsWith("/login"));
+await c.fill("[name=email]", "jane@example.com"); await c.fill("[name=password]", "wrong-password-here"); await c.click("main button");
+t("wrong password is refused", (await c.locator("main").innerText()).includes("do not match"));
+await c.goto(BASE + "/forgot"); await c.fill("[name=email]", "jane@example.com"); await c.click("main button");
+const link = mailLink(sent.length - 1);
+await c.goto(link); await c.fill("[name=password]", "brand-new-password"); await c.click("main button");
+await c.fill("[name=email]", "jane@example.com"); await c.fill("[name=password]", "brand-new-password"); await c.click("main button");
+await c.waitForURL("**/dashboard");
+t("password reset works", true);
+await a.goto(BASE + "/dashboard");
+t("reset signs out old sessions", a.url().endsWith("/login"));
+await c.goto(link); await c.fill("[name=password]", "yet-another-password"); await c.click("main button");
+t("a reset link works only once", (await c.locator("main").innerText()).includes("expired"));
+const cross = await realFetch(BASE + "/signup", { method: "POST", headers: { Origin: "https://evil.test" }, body: "email=x@y.com&password=aaaaaaaaaaaa" });
+t("forms posted from another site are refused", cross.status === 403);
+
+const host = await person();
+const other = http.createServer((q, r) => { r.writeHead(200, { "content-type": "text/html" }); r.end(`<h1>My website</h1><script src="${BASE}/embed.js" data-agent="jane-testagent-2"></script>`); }).listen(8792);
+await host.goto("http://127.0.0.1:8792/");
+const framed = await host.frameLocator("iframe").locator("#apt-root h1").waitFor({ timeout: 8000 }).then(() => true, () => false);
+t("embed shows the page on another website", framed);
+
+t("no page errors", [a, b, c, client, phone].every(p => !p.errors.length));
+await browser.close(); server.close(); other.close();
+console.log(pass + " passed, " + fail + " failed");
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,268 @@
+// Appraisal Prep with agent accounts. One service: sign up, profile, each agent's client page, and the mailer.
+// Logging rule: never log request bodies, names, emails, passwords or PDFs.
+import http from "node:http";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import { promisify } from "node:util";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import worker from "../mailer/worker.js";
+import { openDb } from "./db.js";
+import * as P from "./pages.js";
+
+const scrypt = promisify(crypto.scrypt);
+const here = f => fileURLToPath(new URL(f, import.meta.url));
+const sha = s => crypto.createHash("sha256").update(s).digest("hex");
+const token = () => crypto.randomBytes(32).toString("base64url");
+const okEmail = s => /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/.test(s) && s.length <= 120;
+const SESSION_DAYS = 30;
+
+export async function hashPass(pass, salt = crypto.randomBytes(16).toString("hex")) {
+  return salt + ":" + (await scrypt(pass, salt, 64)).toString("hex");
+}
+async function checkPass(pass, stored) {
+  const a = Buffer.from(await hashPass(pass, stored.split(":")[0])), b = Buffer.from(stored);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const DUMMY = await hashPass("no-such-account"); // keeps a missing account as slow as a wrong password
+
+const hits = new Map();
+function tooMany(key, max) {
+  const now = Date.now(), arr = (hits.get(key) || []).filter(t => now - t < 3_600_000);
+  if (arr.length >= max) return true;
+  arr.push(now); hits.set(key, arr);
+  if (hits.size > 10000) hits.clear();
+  return false;
+}
+
+// A picture arrives as a data URL made by form.js. Only real PNG or JPEG of a sensible size is kept.
+function picture(v, types) {
+  const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(v || "");
+  if (!m || !types.includes(m[1]) || m[2].length > 800_000) return null;
+  const head = Buffer.from(m[2].slice(0, 16), "base64").toString("hex");
+  return head.startsWith(m[1] === "png" ? "89504e470d0a1a0a" : "ffd8ff") ? v : null;
+}
+
+export async function createApp({ env = process.env, db, assets = here("../.app/host/") } = {}) {
+  db = db || await openDb(env.DATABASE_URL);
+  const q = db.q;
+  const base = (env.BASE_URL || env.RENDER_EXTERNAL_URL || "http://localhost:" + (env.PORT || 3000)).replace(/\/+$/, "");
+  const admins = String(env.ADMIN_EMAILS || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
+  const files = fs.readdirSync(assets);
+  const script = files.find(f => /^appraisal-prep\..*\.min\.js$/.test(f));
+  const canEmail = !!env.RESEND_API_KEY;
+
+  async function sendMail(to, subject, line, url) {
+    if (!canEmail) return false;
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: `Appraisal Prep <${env.FROM_ADDRESS}>`, to: [to], subject, text: line + "\n\n" + url, html: `<p>${P.esc(line)}</p><p><a href="${P.esc(url)}">${P.esc(url)}</a></p>` })
+    }).catch(() => null);
+    return !!r && r.ok;
+  }
+  async function linkToken(userId, kind, hours) {
+    const t = token();
+    await q("delete from tokens where user_id=$1 and kind=$2", [userId, kind]);
+    await q("insert into tokens(hash,user_id,kind,expires) values($1,$2,$3,$4)", [sha(t), userId, kind, new Date(Date.now() + hours * 3_600_000)]);
+    return t;
+  }
+  const useToken = async (t, kind) => (await q("delete from tokens where hash=$1 and kind=$2 and expires>now() returning user_id", [sha(String(t || "")), kind]))[0]?.user_id;
+  const sendVerify = async u => sendMail(u.email, "Confirm your email", "Confirm your email for Appraisal Prep:", base + "/verify?t=" + await linkToken(u.id, "verify", 48));
+
+  const slugBlocked = new Set(["default", new URL(base).hostname.split(".")[0].replace(/-/g, "")]);
+  async function newSlug(name) {
+    const root = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "agent";
+    for (let n = 1; ; n++) {
+      const s = n === 1 ? root : root + "-" + n;
+      if (!slugBlocked.has(s.replace(/-/g, "")) && !(await q("select 1 from users where slug=$1", [s])).length) return s;
+    }
+  }
+
+  const imgUrl = (u, kind) => u[kind] ? `${base}/img/${u.slug}/${kind}?v=${sha(u[kind]).slice(0, 8)}` : "";
+
+  // The mailer code is the same one the single-agent site uses. It is given a roster holding only this agent.
+  async function mail(req, raw, origin) {
+    let b; try { b = JSON.parse(raw); } catch { return new Response('{"ok":false}', { status: 400 }); }
+    const slug = String(b.agentKey || b.linkKey || "").slice(0, 40);
+    const u = (await q("select * from users where slug=$1 and not disabled", [slug]))[0];
+    if (!u) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
+    if (b.type !== "check" && !u.verified) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
+    const agent = {
+      name: u.name, title: u.title, brokerage: u.brokerage, email: u.email, phone: u.phone, license: u.license, website: u.website,
+      fromName: `${u.name} | ${u.brokerage}`.replace(/[<>"@,;]/g, ""), photo: imgUrl(u, "photo"), logo: imgUrl(u, "logo"), uiLogo: imgUrl(u, "logo"), pdfLogo: u.logo, active: true
+    };
+    const headers = { Origin: origin, "Content-Type": "application/json" };
+    for (const h of ["x-forwarded-for", "cf-connecting-ip"]) if (req.headers[h]) headers[h] = req.headers[h];
+    return worker.fetch(new Request(base + "/api/mail", { method: "POST", headers, body: JSON.stringify({ ...b, agentKey: slug, linkKey: "", agentEmail: "" }) }),
+      { ...env, ROSTER_URL: "", AGENTS: JSON.stringify({ [slug]: agent }), ALLOWED_ORIGINS: origin, PRIVACY_URL: env.PRIVACY_URL || "" });
+  }
+
+  return async function handle(req, res) {
+    const send = (status, body, type = "text/html; charset=utf-8", extra = {}) => {
+      res.writeHead(status, { "content-type": type, "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "cache-control": "no-store", ...extra });
+      res.end(body);
+    };
+    const go = (to, extra = {}) => { res.writeHead(303, { location: to, "cache-control": "no-store", ...extra }); res.end(); };
+    try {
+      const url = new URL(req.url, "http://x"), path = url.pathname, method = req.method;
+      const host = String(req.headers.host || "");
+      const secure = base.startsWith("https:");
+      // The proxy sets these. The first X-Forwarded-For entry is not used because a visitor can type it.
+      const ip = String(req.headers["cf-connecting-ip"] || String(req.headers["x-forwarded-for"] || "").split(",").pop() || req.socket.remoteAddress || "").trim();
+      const origin = String(req.headers.origin || "");
+      const sameOrigin = !!origin && origin.replace(/^https?:\/\//, "") === host;
+
+      if (method === "GET") {
+        if (path === "/health" || path === "/api/mail/health") return send(200, "ok", "text/plain");
+        if (path === "/site.css") return send(200, fs.readFileSync(here("site.css")), "text/css", { "cache-control": "max-age=300" });
+        if (path === "/form.js") return send(200, fs.readFileSync(here("form.js")), "text/javascript", { "cache-control": "max-age=300" });
+        // Reads the agent from the page element, so the page needs no inline script.
+        if (path === "/assets/boot.js") return send(200, 'window.APPRAISAL_PREP_CONFIG={chrome:"full",agentKey:document.getElementById("apt-root").dataset.agent};', "text/javascript", { "cache-control": "max-age=300" });
+        if (path === "/embed.js") return send(200, fs.readFileSync(here("embed.js")), "text/javascript", { "cache-control": "max-age=300" });
+        const asset = /^\/assets\/([\w.-]+\.js)$/.exec(path)?.[1];
+        if (asset && files.includes(asset)) return send(200, fs.readFileSync(assets + asset), "text/javascript", { "cache-control": "max-age=300" });
+        const img = /^\/img\/([a-z0-9-]+)\/(photo|logo)$/.exec(path);
+        if (img) {
+          const u = (await q("select photo,logo from users where slug=$1 and not disabled", [img[1]]))[0];
+          const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(u?.[img[2]] || "");
+          return m ? send(200, Buffer.from(m[2], "base64"), m[1], { "cache-control": "max-age=86400" }) : send(404, "Not found", "text/plain");
+        }
+        const a = /^\/a\/([a-z0-9-]+)\/?$/.exec(path);
+        if (a) {
+          const u = (await q("select name,slug from users where slug=$1 and not disabled", [a[1]]))[0];
+          return u ? send(200, P.clientPage(u.name, u.slug, script)) : send(404, P.page("Not found", P.message("This page is not available", "Check the link with the person who sent it."), { narrow: true }));
+        }
+      }
+
+      let raw = "";
+      if (method === "POST") {
+        const chunks = []; let size = 0;
+        for await (const c of req) { size += c.length; if (size > 6 * 1024 * 1024) return send(413, "Too large", "text/plain"); chunks.push(c); }
+        raw = Buffer.concat(chunks).toString("utf8");
+      }
+      if (path === "/api/mail") {
+        if (method !== "POST" || !sameOrigin) return send(403, "Not allowed", "text/plain");
+        const r = await mail(req, raw, origin);
+        return send(r.status, await r.text(), "application/json");
+      }
+      if (method === "POST" && !sameOrigin) return send(403, "Not allowed", "text/plain");
+      if (method !== "GET" && method !== "POST") return send(405, "Not allowed", "text/plain");
+
+      const form = new URLSearchParams(raw);
+      const field = (k, n = 120) => String(form.get(k) || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+      const sid = /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie || "")?.[1];
+      const user = sid ? (await q("select u.* from sessions s join users u on u.id=s.user_id where s.hash=$1 and s.expires>now()", [sha(sid)]))[0] : null;
+      const admin = !!user && user.verified && admins.includes(user.email);
+      const view = (title, body, narrow = true, status = 200) => send(status, P.page(title, body, { user, temporary: db.temporary, narrow, admin }), undefined, { "content-security-policy": "default-src 'self'; img-src 'self' data: blob: " + base + "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'" });
+      const cookie = (v, age) => ({ "set-cookie": `sid=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? "; Secure" : ""}` });
+      const signIn = async (id, to) => {
+        const t = token();
+        await q("delete from sessions where expires<now()");
+        await q("insert into sessions(hash,user_id,expires) values($1,$2,$3)", [sha(t), id, new Date(Date.now() + SESSION_DAYS * 86_400_000)]);
+        return go(to, cookie(t, SESSION_DAYS * 86400));
+      };
+
+      if (path === "/") return user ? go("/dashboard") : view("Welcome", P.landing(), false);
+
+      if (path === "/signup") {
+        if (user) return go("/dashboard");
+        if (method === "GET") return view("Create account", P.signup());
+        const email = field("email").toLowerCase(), pass = String(form.get("password") || "");
+        const fail = error => view("Create account", P.signup({ error, email }), true, 400);
+        if (tooMany("signup:" + ip, 10)) return fail("Too many tries. Wait an hour and try again.");
+        if (!okEmail(email)) return fail("Enter a working email address.");
+        if (pass.length < 10 || pass.length > 200) return fail("Use a password with at least 10 characters.");
+        const made = (await q("insert into users(email,pass) values($1,$2) on conflict(email) do nothing returning *", [email, await hashPass(pass)]))[0];
+        if (!made) return fail("That email already has an account. Sign in or reset your password.");
+        await sendVerify(made);
+        return signIn(made.id, "/profile");
+      }
+      if (path === "/login") {
+        if (method === "GET") return user ? go("/dashboard") : view("Sign in", P.login({ msg: url.searchParams.get("reset") ? "Password saved. Sign in with it now." : "" }));
+        const email = field("email").toLowerCase(), pass = String(form.get("password") || "").slice(0, 200);
+        const fail = error => view("Sign in", P.login({ error, email }), true, 401);
+        if (tooMany("login:" + ip, 30) || tooMany("login:" + email, 10)) return fail("Too many tries. Wait an hour and try again.");
+        const u = (await q("select * from users where email=$1", [email]))[0];
+        if (!(await checkPass(pass, u ? u.pass : DUMMY)) || !u) return fail("That email and password do not match.");
+        return signIn(u.id, u.slug ? "/dashboard" : "/profile");
+      }
+      if (path === "/logout" && method === "POST") {
+        if (sid) await q("delete from sessions where hash=$1", [sha(sid)]);
+        return go("/", cookie("", 0));
+      }
+      if (path === "/forgot") {
+        if (method === "GET") return view("Reset password", P.forgot());
+        const email = field("email").toLowerCase();
+        if (!canEmail) return view("Reset password", P.forgot({ msg: "Email is not set up on this site yet, so a link cannot be sent." }));
+        if (!tooMany("forgot:" + ip, 5) && !tooMany("forgot:" + email, 3)) {
+          const u = (await q("select * from users where email=$1", [email]))[0];
+          if (u) await sendMail(u.email, "Reset your password", "Use this link within 2 hours to choose a new password:", base + "/reset?t=" + await linkToken(u.id, "reset", 2));
+        }
+        return view("Reset password", P.forgot({ msg: "If that email has an account, a link is on its way." }));
+      }
+      if (path === "/reset") {
+        if (method === "GET") return view("New password", P.reset({ token: url.searchParams.get("t") || "" }));
+        const pass = String(form.get("password") || "");
+        if (pass.length < 10 || pass.length > 200) return view("New password", P.reset({ token: field("token", 100), error: "Use a password with at least 10 characters." }), true, 400);
+        const id = await useToken(field("token", 100), "reset");
+        if (!id) return view("New password", P.message("That link has expired", "Ask for a new one from the sign in page."), true, 400);
+        await q("update users set pass=$1, verified=true where id=$2", [await hashPass(pass), id]);
+        await q("delete from sessions where user_id=$1", [id]);
+        return go("/login?reset=1");
+      }
+      if (path === "/verify" && method === "GET") {
+        const id = await useToken(url.searchParams.get("t"), "verify");
+        if (id) await q("update users set verified=true where id=$1", [id]);
+        return view("Email", P.message(id ? "Email confirmed" : "That link has expired", id ? "Your page can now email packets." : "Sign in and send a new one."), true, id ? 200 : 400);
+      }
+
+      if (!["/dashboard", "/profile", "/admin", "/verify/send"].includes(path)) return view("Not found", P.message("Page not found", "That address does not exist."), true, 404);
+      if (!user) return go("/login");
+
+      if (path === "/verify/send" && method === "POST") {
+        const sent = !tooMany("verify:" + user.id, 3) && await sendVerify(user);
+        return go("/dashboard?sent=" + (sent ? 1 : 0));
+      }
+      if (path === "/profile") {
+        if (method === "GET") return view("My details", P.profile({ u: user, first: !user.slug }));
+        const u = { ...user, name: field("name", 60), title: field("title", 80), brokerage: field("brokerage", 80), phone: field("phone", 30), license: field("license", 40), website: field("website", 200) };
+        const fail = error => view("My details", P.profile({ u, error, first: !user.slug }), true, 400);
+        for (const [k, types] of [["photo", ["jpeg", "png"]], ["logo", ["png"]]]) {
+          if (form.get("remove_" + k)) u[k] = "";
+          const v = String(form.get(k) || "");
+          if (v) { const ok = picture(v, types); if (!ok) return fail("That picture could not be used. Try another one."); u[k] = ok; }
+        }
+        if (!u.name || !u.brokerage || !u.phone) return fail("Name, brokerage and phone are needed.");
+        if (u.website && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(u.website)) return fail("Start the website with https://");
+        const slug = user.slug || await newSlug(u.name);
+        await q("update users set slug=$1,name=$2,title=$3,brokerage=$4,phone=$5,license=$6,website=$7,photo=$8,logo=$9 where id=$10",
+          [slug, u.name, u.title, u.brokerage, u.phone, u.license, u.website, u.photo, u.logo, user.id]);
+        return go("/dashboard");
+      }
+      if (path === "/dashboard") {
+        if (!user.slug) return go("/profile");
+        const sent = url.searchParams.get("sent");
+        return view("My page", P.dashboard({
+          u: user, link: `${base}/a/${user.slug}`, canVerify: canEmail,
+          snippet: `<script src="${base}/embed.js" data-agent="${user.slug}"></script>`,
+          msg: sent === "1" ? "Confirmation email sent. Check your inbox." : sent === "0" ? "The email could not be sent. Try again later." : ""
+        }));
+      }
+      // admin
+      if (!admin) return view("Not found", P.message("Page not found", "That address does not exist."), true, 404);
+      if (method === "POST") {
+        await q("update users set disabled=not disabled where id=$1 and id<>$2", [parseInt(field("id"), 10) || 0, user.id]);
+        return go("/admin");
+      }
+      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled from users order by created desc limit 500")), false);
+    } catch (e) {
+      console.error("request failed:", e && e.code || e && e.name);
+      if (!res.headersSent) send(500, "Something went wrong. Try again.", "text/plain");
+    }
+  };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+  const port = process.env.PORT || 3000;
+  http.createServer(await createApp()).listen(port, () => console.log("listening on " + port));
+}

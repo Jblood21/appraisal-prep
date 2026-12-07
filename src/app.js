@@ -243,6 +243,9 @@ function readCfg(agent){
   if(agent.brokerage&&agent.brokerage!==c.brokerage){c.logoUrl="";c.pdfLogo=""}
   c.agentKey=s(agent.key);c.agentName=s(agent.name);c.brokerage=s(agent.brokerage||c.brokerage);
   c.phone=s(agent.phone);c.email=s(agent.email);c.license=s(agent.license);c.website=safeUrl(agent.website);c.photoUrl=safeUrl(agent.photo);
+  /* An agent's own uploaded logo, from the accounts site. */
+  if(safeUrl(agent.uiLogo))c.logoUrl=safeUrl(agent.uiLogo);
+  if(/^data:image\/png;base64,/.test(agent.pdfLogo||""))c.pdfLogo=agent.pdfLogo;
   c.demo=/[?&]demo=1(&|$)/.test(location.search);
   const freeze=o=>{Object.values(o).forEach(v=>{if(v&&typeof v==="object")freeze(v)});return Object.freeze(o)};
   return freeze(c);
@@ -1647,6 +1650,12 @@ function heroArt(){
   const labs=QUICK.map((s,i)=>{const b=SELLER_ROOMS.find(r=>r[0]===s.id)[1];return '<span class="pr static" style="left:'+pct4(b[0]/400)+';top:'+pct4(b[1]/200)+';width:'+pct4(b[2]/400)+';height:'+pct4(b[3]/200)+'"><span class="pn">'+(i+1)+'</span><span class="pl">'+esc(s.s)+'</span></span>'}).join("");
   return '<figure class="hero-art"><div class="plan hero-plan" aria-hidden="true">'+PLAN_SVG.replace(/class="rg"/g,'class="rg todo"')+labs+'</div><figcaption>The five rooms you fill in, in order.</figcaption></figure>'
 }
+function heroAgent(){
+  if(!CFG.agentName)return"";
+  const face=CFG.photoUrl?'<img class="ha-face" src="'+esc(CFG.photoUrl)+'" alt="" width="112" height="112">':'<span class="ha-face" aria-hidden="true">'+esc(initials(CFG.agentName))+'</span>';
+  const ph=CFG.phone?'<a href="tel:'+esc(CFG.phone.replace(/[^\d+]/g,""))+'">'+esc(fmtPhone(CFG.phone))+'</a>':"",em=CFG.email?'<a href="mailto:'+esc(CFG.email)+'">'+esc(CFG.email)+'</a>':"";
+  return '<aside class="ha">'+face+'<strong>'+esc(CFG.agentName)+'</strong>'+(CFG.brokerage?'<span>'+esc(CFG.brokerage)+'</span>':"")+ph+em+'</aside>'
+}
 function renderHome(){
   const started=sellerStarted(),st=started?stepById(S.seller.step).t:"";
   const sellOn=CFG.mode!=="buyer",buyOn=CFG.mode!=="seller";
@@ -1654,7 +1663,7 @@ function renderHome(){
   const buyBtn='<button type="button" class="btn '+(CFG.mode==="buyer"?"pri":"sec")+'" data-go="buyer">Start a walk-through</button>';
   $("#v-home").innerHTML=
   '<section class="hero"><div class="hero-txt"><p class="lab">'+esc(hasAgent()?"From "+agentName()+(CFG.brokerage?", "+CFG.brokerage:""):"Appraisal prep")+'</p><h1 id="hH" tabindex="-1">Get your home’s facts ready for the appraisal</h1>'+
-  '<p class="lead">Appraisal requirements have changed, so an appraiser may need more information to complete a report. That includes more detail about updates to individual spaces in the home, such as the kitchen, bathrooms, bedrooms and basement. The appraiser will also note property concerns and possible structural issues. Answer a few questions here, and your agent can give the appraiser accurate facts.</p></div>'+heroArt()+'</section>'+
+  '<p class="lead">Appraisal requirements have changed, so an appraiser may need more information to complete a report. That includes more detail about updates to individual spaces in the home, such as the kitchen, bathrooms, bedrooms and basement. The appraiser will also note property concerns and possible structural issues. Answer a few questions here, and your agent can give the appraiser accurate facts.</p></div>'+heroAgent()+'</section>'+
   '<section class="choices" aria-label="Choose one">'+
   (sellOn?'<article class="choice"><p class="lab">For sellers</p><h2>I’m selling</h2><p>Answer a few questions about your home. You get a packet for the appraiser and a prep sheet for you.</p>'+sellBtn+(started?'<p class="small">Saved on this device. You were on: '+esc(st)+'.</p>':'')+'</article>':'')+
   (buyOn?'<article class="choice"><p class="lab">For buyers</p><h2>I’m buying</h2><p>Use the checklist while you tour a home. It marks what to watch for and what to ask the seller.</p>'+buyBtn+'</article>':'')+

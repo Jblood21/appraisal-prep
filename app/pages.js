@@ -1,0 +1,72 @@
+// Server-rendered pages for agents: landing, sign in, sign up, profile, dashboard, admin.
+export const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+export function page(title, body, { user = null, temporary = false, narrow = false, admin = false } = {}) {
+  const nav = user
+    ? `<a href="/dashboard">My page</a><a href="/profile">My details</a>${admin ? '<a href="/admin">Accounts</a>' : ""}<form method="post" action="/logout"><button class="link">Sign out</button></form>`
+    : `<a href="/login">Sign in</a><a class="btn small" href="/signup">Create account</a>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)} | Appraisal Prep</title><link rel="stylesheet" href="/site.css"></head><body>
+<header class="bar"><a class="mark" href="/">Appraisal Prep</a><nav>${nav}</nav></header>
+${temporary ? '<p class="test">Test mode: accounts are erased when the site restarts.</p>' : ""}
+<main class="${narrow ? "narrow" : ""}">${body}</main><script src="/form.js"></script></body></html>`;
+}
+
+const note = (msg, bad) => msg ? `<p class="note${bad ? " bad" : ""}" role="${bad ? "alert" : "status"}">${esc(msg)}</p>` : "";
+const input = (name, label, { type = "text", value = "", required = true, auto = "", hint = "", max = 120, min } = {}) =>
+  `<label><span>${label}${required ? "" : ' <span class="opt">optional</span>'}</span><input name="${name}" type="${type}" value="${esc(value)}" maxlength="${max}"${min ? ` minlength="${min}"` : ""}${required ? " required" : ""}${auto ? ` autocomplete="${auto}"` : ""}>${hint ? `<small>${hint}</small>` : ""}</label>`;
+
+export const landing = () => `
+<section class="intro"><div><h1>Your own appraisal prep page for your clients</h1>
+<p>Add your details and photo, then share one link. Sellers and buyers use it, and every page and PDF carries your name.</p>
+<p class="actions"><a class="btn" href="/signup">Create account</a><a class="btn alt" href="/login">Sign in</a></p></div>
+<ol class="steps"><li><b>Create your account</b><span>Email and password.</span></li><li><b>Add your details</b><span>Photo, brokerage, phone and logo.</span></li><li><b>Share your link</b><span>Or place it on your website.</span></li></ol></section>`;
+
+export const signup = ({ error = "", email = "" } = {}) => `<h1>Create account</h1>${note(error, true)}
+<form method="post" class="card">${input("email", "Email", { type: "email", value: email, auto: "email" })}
+${input("password", "Password", { type: "password", auto: "new-password", min: 10, hint: "At least 10 characters." })}
+<button class="btn">Create account</button></form><p class="alt-link">Already have an account? <a href="/login">Sign in</a></p>`;
+
+export const login = ({ error = "", msg = "", email = "" } = {}) => `<h1>Sign in</h1>${note(msg)}${note(error, true)}
+<form method="post" class="card">${input("email", "Email", { type: "email", value: email, auto: "email" })}
+${input("password", "Password", { type: "password", auto: "current-password" })}
+<button class="btn">Sign in</button></form><p class="alt-link"><a href="/forgot">Forgot password</a> · <a href="/signup">Create account</a></p>`;
+
+export const forgot = ({ msg = "" } = {}) => `<h1>Reset your password</h1>${note(msg)}
+<form method="post" class="card">${input("email", "Email", { type: "email", auto: "email" })}<button class="btn">Email me a link</button></form>`;
+
+export const reset = ({ token = "", error = "" } = {}) => `<h1>Choose a new password</h1>${note(error, true)}
+<form method="post" class="card"><input type="hidden" name="token" value="${esc(token)}">
+${input("password", "New password", { type: "password", auto: "new-password", min: 10, hint: "At least 10 characters." })}<button class="btn">Save password</button></form>`;
+
+const picture = (name, label, current, hint, kind) => `<fieldset class="pic" data-kind="${kind}"><legend>${label} <span class="opt">optional</span></legend>
+<div class="frame ${kind}"><img alt="" ${current ? `src="${current}"` : "hidden"}></div>
+<div><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="${label}"><input type="hidden" name="${name}">
+<small>${hint}</small>${current ? `<label class="check"><input type="checkbox" name="remove_${name}" value="1">Remove</label>` : ""}</div></fieldset>`;
+
+export const profile = ({ u, error = "", first = false }) => `<h1>${first ? "Set up your page" : "My details"}</h1>
+<p>${first ? "Clients see these on your page, your PDFs and your emails." : "Changes show on your page right away."}</p>${note(error, true)}
+<form method="post" class="card">
+${picture("photo", "Your photo", u.photo, "A square head shot works best.", "photo")}
+<div class="two">${input("name", "Full name", { value: u.name, auto: "name" })}${input("title", "Title", { value: u.title, required: false })}</div>
+${input("brokerage", "Brokerage or company", { value: u.brokerage, auto: "organization" })}
+<div class="two">${input("phone", "Phone", { type: "tel", value: u.phone, auto: "tel", max: 30 })}${input("license", "License number", { value: u.license, required: false, max: 40 })}</div>
+${input("website", "Website", { value: u.website, required: false, hint: "Starts with https://", max: 200 })}
+${picture("logo", "Company logo", u.logo, "Use a light or white version. It sits on a dark header.", "logo")}
+<p class="hint">Client emails go to you at <b>${esc(u.email)}</b>.</p>
+<button class="btn">${first ? "Create my page" : "Save"}</button></form>`;
+
+export const dashboard = ({ u, link, snippet, canVerify, msg = "" }) => `<h1>Your page is ready</h1>${note(msg)}
+${u.disabled ? note("This account is turned off, so your page is not available.", true) : ""}
+${!u.verified ? `<div class="note warn"><p>Confirm your email to turn on emailing packets from your page.${canVerify ? "" : " Email is not set up on this site yet."}</p>${canVerify ? '<form method="post" action="/verify/send"><button class="btn small">Send the confirmation email</button></form>' : ""}</div>` : ""}
+<section class="card"><h2>Share your link</h2><div class="copy"><input readonly value="${esc(link)}" aria-label="Your link"><button type="button" class="btn small" data-copy>Copy</button></div>
+<p class="actions"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Open my page</a><a class="btn alt" href="/profile">Edit my details</a></p></section>
+<section class="card"><h2>Put it on your website or Lofty</h2><p>Paste this into an embed or HTML block.</p><div class="copy"><textarea readonly rows="4" aria-label="Embed code">${esc(snippet)}</textarea><button type="button" class="btn small" data-copy>Copy</button></div></section>`;
+
+export const adminList = rows => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.disabled ? "Off" : r.verified ? "On" : "Email not confirmed"}</td><td><form method="post"><input type="hidden" name="id" value="${r.id}"><button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form></td></tr>`).join("")}</tbody></table></div>`;
+
+export const message = (title, text) => `<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a class="btn" href="/">Continue</a></p>`;
+
+export const clientPage = (name, slug, script) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Appraisal Prep with ${esc(name)}</title><meta name="referrer" content="no-referrer"><style>html{-webkit-text-size-adjust:100%}body{margin:0;background:#fff}</style></head>
+<body><div id="apt-root" data-agent="${esc(slug)}"></div><script src="/assets/boot.js"></script><script src="/assets/${script}"></script></body></html>`;

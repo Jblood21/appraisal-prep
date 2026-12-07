@@ -453,3 +453,26 @@ html.apt-lock,html.apt-lock body{overflow:visible}}
 .lrg-appraisal .mailform{margin-top:var(--sp-4);padding-top:var(--sp-4);border-top:1px solid var(--lrg-line)}
 .lrg-appraisal .mailform h4{margin:0 0 var(--sp-2)}
 .lrg-appraisal .prose h1{margin-top:var(--sp-6,2rem);font-size:clamp(1.8rem,5vw,2.6rem)}
+
+/* ---------- 2026-12 layout pass: readable hero, agent card, tidier header and phone layout ---------- */
+.lrg-appraisal .top .logo{height:52px}
+.lrg-appraisal .hero{text-align:left;justify-items:stretch;padding:var(--sp-6) var(--sp-6);gap:var(--sp-6)}
+.lrg-appraisal .hero h1{font-size:clamp(1.7rem,3.4vw,2.5rem);max-width:22ch}
+.lrg-appraisal .hero p{margin-left:0;margin-right:0;max-width:62ch;font-size:1.0625rem}
+.lrg-appraisal .hero .lab{color:var(--lrg-accent-on-dark)}
+.lrg-appraisal .ha{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:var(--sp-5) var(--sp-4);border:1px solid rgba(255,255,255,.16);border-radius:var(--r-lg);background:rgba(255,255,255,.05);overflow-wrap:anywhere;min-width:0}
+.lrg-appraisal .ha-face{width:112px;height:112px;border-radius:50%;object-fit:cover;display:grid;place-items:center;border:2px solid var(--lrg-accent-on-dark);color:var(--lrg-accent-on-dark);font-size:2rem;margin-bottom:var(--sp-3)}
+.lrg-appraisal .ha strong{font-size:1.125rem}
+.lrg-appraisal .ha span:not(.ha-face){color:rgba(255,255,255,.75);font-size:var(--fs-small)}
+.lrg-appraisal .ha a{color:#fff;font-size:var(--fs-small);min-height:32px;display:inline-flex;align-items:center}
+@media (min-width:900px){.lrg-appraisal .hero{grid-template-columns:minmax(0,1fr) 264px!important;align-items:center}}
+.lrg-appraisal .choice .btn{margin-top:auto}
+@media (max-width:640px){
+.lrg-appraisal .hero{padding:var(--sp-5) var(--sp-4);gap:var(--sp-4);margin-top:0}
+.lrg-appraisal .hero p{font-size:1rem}
+.lrg-appraisal .ha{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:var(--sp-3);text-align:left;align-items:center;justify-items:start;padding:var(--sp-3)}
+.lrg-appraisal .ha-face{width:64px;height:64px;font-size:1.25rem;margin:0;grid-row:span 4}
+.lrg-appraisal .top nav,.lrg-appraisal .top nav ul{width:100%}
+.lrg-appraisal .top nav li{flex:auto;display:flex}
+.lrg-appraisal .top .nv{width:100%;padding:0 var(--sp-1)}
+}
