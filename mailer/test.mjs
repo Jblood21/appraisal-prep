@@ -1,6 +1,8 @@
 // Run: node test.mjs   Checks the Worker with a stubbed Resend. No network.
 import worker from "./worker.js";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 const toml = fs.readFileSync(new URL("./wrangler.toml", import.meta.url), "utf8");
 const v = k => { const m = toml.match(new RegExp("^" + k + " = (?:'''([\\s\\S]*?)'''|\"(.*?)\")", "m")); return m[1] ?? m[2]; };
 const env = { RESEND_API_KEY: "re_test", ALLOWED_ORIGINS: "https://lrgcollective.com", FROM_ADDRESS: v("FROM_ADDRESS"), FINANCE_TO: v("FINANCE_TO"), FINANCE_REPLY_TO: v("FINANCE_REPLY_TO"), PACKET_BCC: v("PACKET_BCC"), PRIVACY_URL: "https://lrgcollective.com/privacy", SUMMIT: v("SUMMIT"), AGENTS: v("AGENTS") };
@@ -25,7 +27,7 @@ t("finance attachment", m.attachments[0].filename === "x.pdf");
 t("idempotency", sent.at(-1).init.headers["Idempotency-Key"] === "abc");
 t("auth header", sent.at(-1).init.headers.Authorization === "Bearer re_test");
 
-r = await call({ ...base, type: "financing", firstName: "Sam", phone: "801-555-0100" });
+r = await call({ ...base, type: "financing", firstName: "Sam", phone: "801-555-0100", agentKey: "dao-ly" });
 m = sent.at(-1).body;
 t("finance phone only goes to officers", m.to.length === 2 && !m.cc);
 
@@ -60,6 +62,6 @@ const codes = []; for (let i = 0; i < 4; i++) codes.push((await one("same@e.com"
 t("4th send to one recipient is stopped", codes.join() === "200,200,200,429");
 
 console.log(pass + " passed, " + fail + " failed");
-fs.writeFileSync("/home/claude/work/sample_appraisal.html", sent.find(s => s.body.tags?.[0].value === "appraisal").body.html);
-fs.writeFileSync("/home/claude/work/sample_financing.html", sent[0].body.html);
+fs.writeFileSync(path.join(os.tmpdir(), "sample_appraisal.html"), sent.find(s => s.body.tags?.[0].value === "appraisal").body.html);
+fs.writeFileSync(path.join(os.tmpdir(), "sample_financing.html"), sent[0].body.html);
 process.exit(fail ? 1 : 0);

@@ -3,7 +3,7 @@
 //
 // Secrets (wrangler secret put):  RESEND_API_KEY
 // Vars (wrangler.toml):           ALLOWED_ORIGINS, FROM_ADDRESS, FINANCE_TO, FINANCE_REPLY_TO, PACKET_BCC,
-//                                 AGENTS (JSON), SUMMIT (JSON), PRIVACY_URL
+//                                 ROSTER_URL (hosted agents.json) or AGENTS (JSON), SUMMIT (JSON), PRIVACY_URL
 // Optional KV binding:            RATE   (turns on the per-person send limit)
 //
 // Two kinds of message:
@@ -30,6 +30,48 @@ function over(key, max, now) {
   return false;
 }
 const clientIp = req => req.headers.get("CF-Connecting-IP") || (req.headers.get("X-Forwarded-For") || "").split(",").map(x => x.trim()).filter(Boolean).pop() || "unknown";
+// "https://x.com" is exact. "https://*.x.com" allows one subdomain level under x.com.
+const originOk = (origin, rules) => rules.some(r => {
+  if (!r.includes("*.")) return r === origin;
+  const [scheme, base] = r.split("*.");
+  return origin.startsWith(scheme) && origin.endsWith("." + base) && /^[a-z0-9-]+$/.test(origin.slice(scheme.length, -(base.length + 1)));
+});
+
+// A site listed for an agent in the roster is approved too, so adding a person is one edit. https only.
+const listed = (agents, origin) => origin.startsWith("https://") && Object.entries(agents).some(([k, a]) => k !== "default" && (a.sites || []).some(s => hostOf(s) === hostOf(origin)));
+
+// The roster is the hosted agents.json when ROSTER_URL is set, otherwise AGENTS. Cached for one minute.
+// If a refresh fails, the last good copy stays in use. With no good copy, nobody is allowed.
+let cache = { url: "", at: 0, data: null };
+async function roster(env) {
+  if (!env.ROSTER_URL) return parse(env.AGENTS, {});
+  const now = Date.now();
+  if (cache.url !== env.ROSTER_URL) cache = { url: env.ROSTER_URL, at: 0, data: null };
+  if (now - cache.at < 60_000) return cache.data || {};
+  cache.at = now;
+  try {
+    const r = await fetch(env.ROSTER_URL, { cache: "no-store" });
+    const d = r.ok ? await r.json() : null;
+    if (d && typeof d === "object") cache.data = d;
+  } catch { /* keep the last good copy */ }
+  return cache.data || {};
+}
+const entry = (agents, key) => key && key !== "default" && Object.hasOwn(agents, key) ? agents[key] : null;
+const hostOf = s => { try { return new URL(s.includes("://") ? s : "https://" + s).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
+// The agent whose site this is: a listed site address, or a first label that spells the agent key (janedoe.x.com).
+function bySite(agents, origin) {
+  const host = hostOf(origin), label = host.split(".").length > 2 ? host.split(".")[0] : "";
+  const keys = Object.keys(agents).filter(k => k !== "default");
+  return keys.find(k => (agents[k].sites || []).some(s => hostOf(s) === host)) || keys.find(k => label && k.replace(/-/g, "") === label.replace(/-/g, "")) || "";
+}
+// Order: Lofty merge field email, site address, key in the snippet, key in the link.
+function identify(agents, origin, b) {
+  const mail = cut(b.agentEmail, 120).toLowerCase();
+  const byMail = okEmail(mail) ? Object.keys(agents).find(k => k !== "default" && String(agents[k].email || "").toLowerCase() === mail) : "";
+  const key = byMail || bySite(agents, origin) || cut(b.agentKey, 40) || cut(b.linkKey, 40);
+  const a = entry(agents, key);
+  return a && a.active !== false ? { key, a } : null;
+}
 const longDate = d => d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Denver" });
 const parse = (s, fallback) => { try { return s ? JSON.parse(s) : fallback; } catch { return fallback; } };
 
@@ -37,13 +79,20 @@ export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
     const allowed = list(env.ALLOWED_ORIGINS);
-    const cors = { "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : "null", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
+    const ok = originOk(origin, allowed) || listed(await roster(env), origin);
+    const cors = { "Access-Control-Allow-Origin": ok ? origin : "null", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (req.method !== "POST" || !allowed.includes(origin)) return new Response("Not allowed", { status: 403, headers: cors });
+    if (req.method !== "POST" || !ok) return new Response("Not allowed", { status: 403, headers: cors });
 
     const raw = await req.text();
     if (raw.length > MAX_BODY) return json({ ok: false, error: "too_large" }, 413, cors);
     let b; try { b = JSON.parse(raw); } catch { return json({ ok: false, error: "bad_json" }, 400, cors); }
+    if (b.type === "check") {
+      const hit = identify(await roster(env), origin, b);
+      if (!hit) return json({ ok: false, error: "not_available" }, 403, cors);
+      const { name, title, brokerage, phone, email, license, website, photo } = hit.a;
+      return json({ ok: true, agent: { key: hit.key, name, title, brokerage, phone, email, license, website, photo } }, 200, cors);
+    }
     if (b.type !== "financing" && b.type !== "appraisal") return json({ ok: false, error: "bad_type" }, 400, cors);
     if (!b.consent || b.consent.contact !== true) return json({ ok: false, error: "consent_required" }, 400, cors);
 
@@ -78,15 +127,19 @@ export default {
       await env.RATE.put(key, String(n + 1), { expirationTtl: 3600 });
     }
 
+    // Only an agent who is on the roster and turned on can send anything.
+    const agents = await roster(env);
+    const agent = entry(agents, b.agentKey);
+    const site = entry(agents, bySite(agents, origin));
+    if (!agent || agent.active === false || (site && site.active === false)) return json({ ok: false, error: "unknown_agent" }, 403, cors);
+
     const summit = parse(env.SUMMIT, {});
-    const agents = parse(env.AGENTS, {});
-    const agent = agents[b.agentKey] || agents.default || null;
     let msg;
     if (b.type === "financing") {
       const to = list(env.FINANCE_TO);
       if (!to.length) return json({ ok: false, error: "not_configured" }, 500, cors);
       const date = longDate(new Date());
-      const ctx = { client, date, summit, privacy: env.PRIVACY_URL || "", goal: cut(b.goalLabel, 60), time: cut(b.timeLabel, 60), source: agent ? agent.name : "" };
+      const ctx = { client, date, summit, privacy: env.PRIVACY_URL || "", goal: cut(b.goalLabel, 60), time: cut(b.timeLabel, 60), source: agent.name };
       msg = {
         from: `Summit Home Loans <${env.FROM_ADDRESS}>`,
         to: client.email ? [client.email] : to,
@@ -97,7 +150,6 @@ export default {
         tags: [{ name: "kind", value: "financing" }, { name: "agent", value: String(b.agentKey || "none").replace(/[^\w-]/g, "").slice(0, 40) || "none" }],
       };
     } else {
-      if (!agent || !agents[b.agentKey]) return json({ ok: false, error: "unknown_agent" }, 400, cors);
       const ctx = { client, agent, privacy: env.PRIVACY_URL || "", copiedTo: summit.packetCopyLabel || "" };
       msg = {
         from: `${agent.fromName || agent.name} <${env.FROM_ADDRESS}>`,

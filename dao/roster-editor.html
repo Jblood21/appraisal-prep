@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent list editor</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:16px;color:#0B1114}
+fieldset{border:1px solid #D3E0E0;border-radius:8px;margin:0 0 12px;padding:12px}
+label{display:block;font-size:14px;margin:6px 0}
+input[type=text]{display:block;width:100%;box-sizing:border-box;padding:8px;font:inherit}
+button{font:inherit;padding:10px 16px;margin:4px 8px 4px 0}
+.off{background:#FBF4E6}
+</style>
+</head>
+<body>
+<h1>Agent list editor</h1>
+<p>1. Choose your current <b>agents.json</b>. 2. Make changes. 3. Save, then upload the new file over the old one.</p>
+<p><input type="file" id="file" accept=".json,application/json"></p>
+<div id="list"></div>
+<button type="button" id="add">Add an agent</button>
+<button type="button" id="save">Save agents.json</button>
+<p id="msg" role="alert"></p>
+<script>
+const FIELDS = [["name", "Name"], ["title", "Title"], ["brokerage", "Brokerage"], ["phone", "Phone"], ["email", "Email"], ["license", "License number"], ["photo", "Headshot address (https)"], ["sites", "Lofty site address, such as janedoe.yourdomain.com (separate two with a comma)"]];
+let rows = [], loaded = false;
+const $ = id => document.getElementById(id);
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+
+function draw() {
+  $("list").replaceChildren(...rows.map((r, i) => {
+    const on = el("input", { type: "checkbox", checked: r.a.active !== false, onchange: e => { r.a.active = e.target.checked; draw(); } });
+    return el("fieldset", { className: r.a.active === false ? "off" : "" },
+      el("legend", {}, r.a.name || "New agent"),
+      el("label", {}, on, " Turned on"),
+      ...FIELDS.map(([k, label]) => el("label", {}, label, el("input", {
+        type: "text",
+        value: k === "sites" ? (r.a.sites || []).join(", ") : r.a[k] || "",
+        oninput: e => { r.a[k] = k === "sites" ? e.target.value.split(",").map(x => x.trim()).filter(Boolean) : e.target.value.trim(); }
+      }))),
+      el("button", { type: "button", onclick: () => { if (confirm("Remove " + (r.a.name || "this agent") + "?")) { rows.splice(i, 1); draw(); } } }, "Remove"));
+  }));
+}
+$("file").onchange = async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    rows = Object.entries(data).map(([key, a]) => ({ key, a }));
+    loaded = true; $("msg").textContent = ""; draw();
+  } catch { $("msg").textContent = "That file could not be read. Choose agents.json."; }
+};
+$("add").onclick = () => { rows.push({ key: "", a: { brokerage: "LRG Collective", sites: [], active: true } }); draw(); };
+$("save").onclick = () => {
+  const out = {};
+  if (!loaded) return void ($("msg").textContent = "Choose your current agents.json first, so you don't lose anyone.");
+  for (const r of rows) {
+    if (!r.a.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.a.email || "")) return void ($("msg").textContent = "Every agent needs a name and an email. Check " + (r.a.name || "the new agent") + ".");
+    let key = r.key || slug(r.a.name), n = 2;
+    while (out[key]) key = slug(r.a.name) + "-" + n++;
+    r.key = key;
+    out[key] = { ...r.a, fromName: r.a.name + " | " + (r.a.brokerage || "LRG Collective") };
+  }
+  const link = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" })), download: "agents.json" });
+  link.click();
+  $("msg").textContent = "Saved. Upload agents.json over the old one.";
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "dao-ly": {
+    "name": "Dao Ly",
+    "fromName": "Dao Ly | LRG Collective",
+    "title": "Attorney & Principal Broker",
+    "brokerage": "LRG Collective",
+    "email": "dao@lrgcollective.com",
+    "phone": "(801) 755-7519",
+    "logo": "https://lrgcollective.com/wp-content/uploads/2025/07/LRG-Collective-Final-Logo-Large_Horizontal-Off-White-1024x712.png",
+    "license": "",
+    "website": "https://lrgcollective.com/dao-ly/",
+    "photo": "",
+    "sites": [
+      "lrgcollective.com",
+      "appraisal-prep.onrender.com"
+    ],
+    "active": true
+  }
+}
