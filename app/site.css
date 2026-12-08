@@ -11,7 +11,7 @@ main{max-width:1040px;margin:0 auto;padding:36px 20px 72px}main.narrow{max-width
 .card{display:grid;gap:18px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:24px;margin:18px 0}
 .card h2,.card p{margin:0}
 label{display:grid;gap:6px;align-content:start;font-weight:600;font-size:.95rem}
-input:not([type=file]):not([type=checkbox]):not([type=hidden]),textarea{width:100%;min-height:48px;padding:10px 12px;font:inherit;font-weight:400;border:1px solid #6b717c;border-radius:6px;background:#fff;color:var(--ink)}
+input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea{width:100%;min-height:48px;padding:10px 12px;font:inherit;font-weight:400;border:1px solid #6b717c;border-radius:6px;background:#fff;color:var(--ink)}
 textarea{font:13px/1.5 ui-monospace,Consolas,monospace;resize:vertical}
 small,.hint,.opt{font-weight:400;font-size:.85rem;color:var(--ink2)}
 :focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
@@ -45,3 +45,6 @@ small,.hint,.opt{font-weight:400;font-size:.85rem;color:var(--ink2)}
 .home .band{background:var(--accent2);color:#fff;text-align:center;padding:72px 24px}.home .band .cta-row{justify-content:center;margin:0}.home .band .btn{background:#fff;color:var(--accent2);border-color:#fff}.home .band .btn.alt{background:transparent;color:#fff}
 @media(min-width:820px){.home .tiles{grid-template-columns:repeat(3,1fr)}.home .gets>div{grid-template-columns:1fr 1fr}}
 @media(max-width:819px){.home .hero::before{background:rgba(6,26,28,.8)}.home .gets,.home .band{padding-top:44px;padding-bottom:44px}}
+.themes{display:flex;flex-wrap:wrap;gap:10px;border:0;padding:0;margin:0}.themes legend{font-weight:600;font-size:.95rem;margin-bottom:8px;padding:0}
+.themes label{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border:1px solid var(--line);border-radius:999px;font-weight:400;cursor:pointer}.themes label:has(:checked){border-color:var(--ink);font-weight:600}
+.sw{flex:none;display:block;width:22px;height:22px;border-radius:50%;background:#3e8d8c}.sw.navy{background:#1f3a5f}.sw.forest{background:#2e5944}.sw.burgundy{background:#7a2e3b}.sw.charcoal{background:#2b2f33}

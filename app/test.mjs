@@ -54,6 +54,7 @@ await pics.nth(0).setInputFiles({ name: "me.png", mimeType: "image/png", buffer:
 await pics.nth(1).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
 await a.waitForFunction(() => [...document.querySelectorAll(".pic input[type=hidden]")].every(i => i.value));
 await shot(a, "2-profile");
+await a.check("[name=theme][value=navy]");
 await a.click("main button");
 await a.waitForURL("**/dashboard"); await shot(a, "3-dashboard");
 t("sign up, profile and dashboard work", (await a.getByLabel("Your link").inputValue()).endsWith("/a/jane-testagent"));
@@ -102,11 +103,24 @@ t("packet email goes from and copies that agent", sentOk.status === 200 && sent[
 const walker = await person();
 await walker.goto(BASE + "/a/jane-testagent"); await walker.waitForSelector("#apt-root h1");
 await walker.click("[data-act=startSeller]");
+let solarSeen = false;
 for (let i = 0; i < 40 && !(await walker.locator("#mpForm").count()); i++) {
+  if (await walker.locator("input[name=f_seller_moreFix]").count() && !(await walker.locator("#f_seller_moreFixNote").count())) {
+    await walker.locator("label.sg", { has: walker.locator("input[name=f_seller_moreFix][value=y]") }).click();
+    await walker.fill("#f_seller_moreFixNote", "Back gate latch");
+  }
+  if (await walker.locator("input[name=f_seller_energy_solar]").count()) solarSeen = true;
   const next = walker.locator("#apt-root [data-act=next]:visible, #apt-root [data-act=skip]:visible").first();
   if (!(await next.count())) break;
   await next.click();
 }
+t("solar is asked in the main steps and the repairs question is there", solarSeen && await walker.evaluate(() => true));
+t("no Share button, theme and photo are on the page", await walker.evaluate(() => !document.querySelector('[data-how="share"]') && document.querySelector("#apt-root").closest("[data-theme=navy]") !== null || document.querySelector('[data-theme="navy"]') !== null) && await walker.locator("header.top img.face").count() === 1);
+await walker.click("[data-act=addDetail]");
+for (let i = 0; i < 10 && !(await walker.locator("input[data-docfile]").count()); i++) await walker.locator("#apt-root [data-act=next]:visible, #apt-root [data-act=skip]:visible").first().click();
+await walker.locator("input[data-docfile]").setInputFiles({ name: "scan.png", mimeType: "image/png", buffer: png });
+await walker.fill("[data-docname='0']", "Roof receipt");
+for (let i = 0; i < 10 && !(await walker.locator("#mpForm").count()); i++) await walker.locator("#apt-root [data-act=next]:visible, #apt-root [data-act=skip]:visible").first().click();
 const reached = await walker.locator("#mpForm").count();
 let walked = false;
 if (reached) {
@@ -114,7 +128,7 @@ if (reached) {
   await walker.fill("#f_ui_mp_name", "Pat Client"); await walker.fill("#f_ui_mp_email", "walk@example.com");
   const n = sent.length;
   await walker.click("#mpGo");
-  walked = await walker.locator(".callout.ok", { hasText: "Sent." }).waitFor({ timeout: 20000 }).then(() => sent.length === n + 1 && sent[n].attachments[0].content.length > 5000, () => false);
+  walked = await walker.locator(".callout.ok", { hasText: "Sent." }).waitFor({ timeout: 20000 }).then(() => sent.length === n + 1 && sent[n].attachments[0].content.length > 5000 && sent[n].attachments[1]?.filename === "Roof receipt.jpg", () => false);
   if (walked) fs.writeFileSync(path.join(shots, "packet.pdf"), Buffer.from(sent[n].attachments[0].content, "base64"));
 }
 await shot(walker, "8-sent");

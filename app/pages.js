@@ -48,6 +48,9 @@ export const reset = ({ token = "", error = "" } = {}) => `<h1>Choose a new pass
 <form method="post" class="card"><input type="hidden" name="token" value="${esc(token)}">
 ${input("password", "New password", { type: "password", auto: "new-password", min: 10, hint: "At least 10 characters." })}<button class="btn">Save password</button></form>`;
 
+// key: [label, accent color used in emails]. The empty key is the default teal.
+export const THEMES = { "": ["Teal", "#328081"], navy: ["Navy", "#27496F"], forest: ["Forest", "#2F6B4F"], burgundy: ["Burgundy", "#8A3443"], charcoal: ["Charcoal", "#44505A"] };
+const themes = current => `<fieldset class="themes"><legend>Color theme for your page</legend>${Object.entries(THEMES).map(([k, [label]]) => `<label><input type="radio" name="theme" value="${k}"${(current || "") === k ? " checked" : ""}><span class="sw ${k || "teal"}"></span>${label}</label>`).join("")}</fieldset>`;
 const picture = (name, label, current, hint, kind) => `<fieldset class="pic" data-kind="${kind}"><legend>${label} <span class="opt">optional</span></legend>
 <div class="frame ${kind}"><img alt="" ${current ? `src="${current}"` : "hidden"}></div>
 <div><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="${label}"><input type="hidden" name="${name}">
@@ -62,6 +65,7 @@ ${input("brokerage", "Brokerage or company", { value: u.brokerage, auto: "organi
 <div class="two">${input("phone", "Phone", { type: "tel", value: u.phone, auto: "tel", max: 30 })}${input("license", "License number", { value: u.license, required: false, max: 40 })}</div>
 ${input("website", "Website", { value: u.website, required: false, hint: "Starts with https://", max: 200 })}
 ${picture("logo", "Company logo", u.logo, "Use a light or white version. It sits on a dark header.", "logo")}
+${themes(u.theme)}
 <p class="hint">Client emails go to you at <b>${esc(u.email)}</b>.</p>
 <button class="btn">${first ? "Create my page" : "Save"}</button></form>`;
 

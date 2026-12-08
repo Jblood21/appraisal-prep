@@ -99,7 +99,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
     if (b.type !== "check" && tooMany("sends:" + u.id, 25, 86_400_000)) return new Response('{"ok":false,"error":"slow_down"}', { status: 429 });
     const agent = {
       name: u.name, title: u.title, brokerage: u.brokerage, email: u.email, phone: u.phone, license: u.license, website: u.website,
-      fromName: `${u.name} | ${u.brokerage}`.replace(/[<>"@,;]/g, ""), photo: imgUrl(u, "photo"), logo: imgUrl(u, "logo"), uiLogo: imgUrl(u, "logo"), pdfLogo: u.logo, active: true
+      fromName: `${u.name} | ${u.brokerage}`.replace(/[<>"@,;]/g, ""), photo: imgUrl(u, "photo"), logo: imgUrl(u, "logo"), uiLogo: imgUrl(u, "logo"), pdfLogo: u.logo, pdfPhoto: u.photo, theme: u.theme, accent: P.THEMES[u.theme]?.[1] || "", active: true
     };
     const headers = { Origin: origin, "Content-Type": "application/json" };
     for (const h of ["x-forwarded-for", "cf-connecting-ip"]) if (req.headers[h]) headers[h] = req.headers[h];
@@ -245,7 +245,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       }
       if (path === "/profile") {
         if (method === "GET") return view("My details", P.profile({ u: user, first: !user.slug }));
-        const u = { ...user, name: field("name", 60), title: field("title", 80), brokerage: field("brokerage", 80), phone: field("phone", 30), license: field("license", 40), website: field("website", 200) };
+        const u = { ...user, name: field("name", 60), title: field("title", 80), brokerage: field("brokerage", 80), phone: field("phone", 30), license: field("license", 40), website: field("website", 200), theme: Object.hasOwn(P.THEMES, field("theme", 20)) ? field("theme", 20) : "" };
         const fail = error => view("My details", P.profile({ u, error, first: !user.slug }), true, 400);
         for (const [k, types] of [["photo", ["jpeg", "png"]], ["logo", ["png"]]]) {
           if (form.get("remove_" + k)) u[k] = "";
@@ -255,8 +255,8 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         if (!u.name || !u.brokerage || !u.phone) return fail("Name, brokerage and phone are needed.");
         if (u.website && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(u.website)) return fail("Start the website with https://");
         const slug = user.slug || await newSlug(u.name);
-        await q("update users set slug=$1,name=$2,title=$3,brokerage=$4,phone=$5,license=$6,website=$7,photo=$8,logo=$9 where id=$10",
-          [slug, u.name, u.title, u.brokerage, u.phone, u.license, u.website, u.photo, u.logo, user.id]);
+        await q("update users set slug=$1,name=$2,title=$3,brokerage=$4,phone=$5,license=$6,website=$7,photo=$8,logo=$9,theme=$10 where id=$11",
+          [slug, u.name, u.title, u.brokerage, u.phone, u.license, u.website, u.photo, u.logo, u.theme, user.id]);
         if (!user.slug && !live(user)) for (const to of admins) await sendMail(to, "New agent waiting for approval", `${u.name} (${u.brokerage}) is waiting for approval:`, base + "/admin");
         if (user.approved && ["name", "brokerage", "photo", "logo"].some(k => u[k] !== user[k]) && !tooMany("changed:" + user.id, 3))
           for (const to of admins) await sendMail(to, "An approved agent changed their page", `${u.name} (${u.brokerage}) changed their name, brokerage or pictures:`, `${base}/a/${slug}`);

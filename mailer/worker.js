@@ -90,8 +90,8 @@ export default {
     if (b.type === "check") {
       const hit = identify(await roster(env), origin, b);
       if (!hit) return json({ ok: false, error: "not_available" }, 403, cors);
-      const { name, title, brokerage, phone, email, license, website, photo, uiLogo, pdfLogo } = hit.a;
-      return json({ ok: true, agent: { key: hit.key, name, title, brokerage, phone, email, license, website, photo, uiLogo, pdfLogo } }, 200, cors);
+      const { name, title, brokerage, phone, email, license, website, photo, uiLogo, pdfLogo, pdfPhoto, theme } = hit.a;
+      return json({ ok: true, agent: { key: hit.key, name, title, brokerage, phone, email, license, website, photo, uiLogo, pdfLogo, pdfPhoto, theme } }, 200, cors);
     }
     if (b.type !== "financing" && b.type !== "appraisal") return json({ ok: false, error: "bad_type" }, 400, cors);
     if (!b.consent || b.consent.contact !== true) return json({ ok: false, error: "consent_required" }, 400, cors);
@@ -101,6 +101,17 @@ export default {
     if (!/^[A-Za-z0-9+/=]+$/.test(pdfB64) || pdfB64.length * 0.75 > MAX_PDF) return json({ ok: false, error: "bad_pdf" }, 400, cors);
     if (atob(pdfB64.slice(0, 8)).slice(0, 4) !== "%PDF") return json({ ok: false, error: "bad_pdf" }, 400, cors);
     const filename = cut(b.filename || (b.type === "financing" ? "Financing-request.pdf" : "Appraisal-packet.pdf"), 80).replace(/[^\w.\- ]/g, "_");
+
+    // Documents the seller added. Only real PDF, JPG or PNG, named by us from what the bytes are.
+    const files = b.type === "appraisal" && Array.isArray(b.files) ? b.files : [];
+    const kinds = { JVBER: ".pdf", "/9j/": ".jpg", iVBOR: ".png" }, extra = [];
+    let total = 0;
+    for (const f of files) {
+      const data = String(f && f.data || ""), kind = Object.keys(kinds).find(k => data.startsWith(k));
+      total += data.length;
+      if (!kind || files.length > 6 || total > 3_500_000 || !/^[A-Za-z0-9+/=]+$/.test(data)) return json({ ok: false, error: "bad_file" }, 400, cors);
+      extra.push({ filename: (cut(f.name, 60).replace(/[^\w.\- ]/g, "_").replace(/\.(pdf|jpe?g|png)$/i, "") || "Document") + kinds[kind], content: data });
+    }
 
     const client = { first: cut(b.firstName || b.clientName, 40), last: cut(b.lastName, 40), email: cut(b.email || b.clientEmail, 120).toLowerCase(), phone: cut(b.phone, 30) };
     if (client.email && !okEmail(client.email)) return json({ ok: false, error: "bad_email" }, 400, cors);
@@ -162,7 +173,7 @@ export default {
         tags: [{ name: "kind", value: "appraisal" }, { name: "agent", value: String(b.agentKey || "default").replace(/[^\w-]/g, "").slice(0, 40) }],
       };
     }
-    msg.attachments = [{ filename, content: pdfB64 }];
+    msg.attachments = [{ filename, content: pdfB64 }, ...extra];
 
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -184,7 +195,7 @@ const APPRAISAL_STEPS = ["Read the packet and update information that's not corr
 const appraisalFoot = () => "The attached PDF reports information you entered, shared through your agent. It has not been independently verified. It is not an appraisal, inspection, legal advice or an opinion of value, and it is not meant to influence an appraiser\u2019s independent opinion of value. All information should be independently verified.";
 const firstOf = c => String(c.first || "").split(/\s+/)[0] || "there";
 function appraisalHtml({ client, agent, privacy, copiedTo }) {
-  const ink = "#0B1114", teal = "#328081", mute = "#5b6770";
+  const ink = "#0B1114", teal = /^#[0-9A-F]{6}$/i.test(agent.accent || "") ? agent.accent : "#328081", mute = "#5b6770";
   const first = esc(firstOf(client));
   const steps = APPRAISAL_STEPS;
   const inner = `

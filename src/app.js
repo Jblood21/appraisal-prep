@@ -246,6 +246,9 @@ function readCfg(agent){
   /* An agent's own uploaded logo, from the accounts site. */
   if(safeUrl(agent.uiLogo))c.logoUrl=safeUrl(agent.uiLogo);
   if(/^data:image\/png;base64,/.test(agent.pdfLogo||""))c.pdfLogo=agent.pdfLogo;
+  const th={navy:[176,141,87],forest:[168,140,80],burgundy:[183,142,92],charcoal:[190,154,92]};
+  if(th[agent.theme]){c.theme=agent.theme;c.pdfAccent=th[agent.theme]}
+  if(/^data:image\/(jpeg|png);base64,/.test(agent.pdfPhoto||""))c.pdfPhoto=agent.pdfPhoto;
   c.demo=/[?&]demo=1(&|$)/.test(location.search);
   const freeze=o=>{Object.values(o).forEach(v=>{if(v&&typeof v==="object")freeze(v)});return Object.freeze(o)};
   return freeze(c);
@@ -470,7 +473,7 @@ const STEPS=[
  {id:"work",t:"Updates and repairs",s:"Updates",q:1,rg:["bsmtR"],why:"Work with a date and a receipt or permit is easier for an appraiser to count."},
  {id:"site",t:"Lot and utilities",s:"Lot",det:1,rg:["yard"],why:"A few facts about the lot, the water and sewer, and the road."},
  {id:"sys",t:"Windows, heating and systems",s:"Systems",det:1,rg:["chimney"],why:"Ages and dates for the big parts of the house give the appraiser something to check against."},
- {id:"extras",t:"Garage, extras and energy",s:"Garage",det:1,rg:[],why:"Guest units, other buildings, parking, a pool and solar panels each have their own place in the report."},
+ {id:"extras",t:"Garage, extras and energy",s:"Garage",det:1,rg:[],why:"Guest units, other buildings, parking and a pool each have their own place in the report."},
  {id:"docs",t:"Papers",s:"Papers",det:1,rg:["papers"],why:"A short list of what you have on hand saves the appraiser a phone call."},
  {id:"review",t:"Your results",s:"Results",why:""}
 ];
@@ -711,6 +714,8 @@ const STEP_FN={
   const sv=S.seller,sy="seller.sys.",P=sv.prop,t=(sv.parking&&sv.parking.types)||{},gar=!!(t.att||t.built||t.det),g=sv.garage||{},bd=sv.beds||{};
   const sum=(+bd.main||0)+(+bd.upper||0)+(+bd.below||0),tot=+P.beds||0,mism=(has(bd.main)||has(bd.upper)||has(bd.below))&&tot&&sum!==tot;
   return block("Roof",grid(fld(sy+"roof.mat","Material",{t:"sel",opts:"roofMat"}),fld(sy+"roof.band","About how old is the roof?",{t:"sel",opts:"roofAge",rr:1,why:"The report asks when the roof was last replaced, in four ranges."}),fld(sy+"roof.year","Year it was last replaced",{t:"num",pick:"year",dk:1,opt:1,why:"A year, or your best guess, helps."}),fld(sy+"roof.cond","Condition today",{t:"sel",opts:"condition"}),fld(sy+"roof.leak","Any leaks?",{t:"ynu"})))+
+   block("Solar panels",fld("seller.energy.solar","Does the home have solar panels?",{t:"ynu",rr:1})+
+     (sv.energy.solar==="y"?grid(fld("seller.energy.own","Are they owned, financed or leased?",{t:"sel",opts:"solarOwn",why:"Leased panels are reported differently from owned ones."}),fld("seller.energy.size","System size (kW)",{opt:1,dk:1,max:12})):""))+
    block("Garage and parking",fld("seller.parking.types","What does the home have?",{t:"chips",opts:"parking",opt:1,rr:1})+
     (gar?grid(fld("seller.garage.spaces","How many garage spaces are there?",{t:"num",pick:"1-8+",dk:1,why:"A two-car garage has 2 spaces."}),fld("seller.garage.sqft","Garage size",{t:"num",unit:"sq ft",dk:1,comma:1,opt:1}),fld("seller.garage.cond","Garage condition today",{t:"sel",opts:"condition"}))+
      fld("seller.garage.dmg","Any damage or problems with the garage, such as the door, floor, roof or walls?",{t:"ynu",rr:1})+(g.dmg==="y"?fld("seller.garage.dmgNote","What is it?",{max:100,ph:"Cracked floor slab near the door"}):"")+
@@ -740,6 +745,8 @@ const STEP_FN={
     h+=fld("seller.hasInsp","Has anyone inspected the home or its systems?",{t:"ynu",rr:1,why:"A roof, sewer, radon or home inspection report can answer the appraiser's questions."});
     if(sv.hasInsp==="y")h+=block("Inspections",sv.insp.map((x,i)=>rowCard((L("inspTypes",x.type)||"Inspection"),i,"seller.insp",inspFields("seller.insp."+i))).join("")+'<button type="button" class="btn sec add" data-add="seller.insp">Add an inspection</button>');
   }
+  h+=fld("seller.moreFix","Do you have any repairs or changes needed that have not been mentioned?",{t:"ynu",rr:1})+
+    (sv.moreFix==="y"?fld("seller.moreFixNote","What are they?",{t:"ta",max:600}):"");
   return h
  },
  extras(){
@@ -750,8 +757,6 @@ const STEP_FN={
   h+=block("Pool, deck and other extras",fld("seller.amen","What does the property have?",{t:"chips",opts:"amenities",opt:1,rr:1})+
      OPTIONS.amenities.filter(a=>sv.amen[a.v]).map(a=>fld("seller.amenDetail."+a.v,a.l+": type, material or year",{opt:1,max:80,ph:"Vinyl, 2018"})).join(""));
   h+=block("Energy and safety features",
-     fld("seller.energy.solar","Does the home have solar panels?",{t:"ynu",rr:1})+
-     (sv.energy.solar==="y"?grid(fld("seller.energy.own","Are they owned, financed or leased?",{t:"sel",opts:"solarOwn",why:"Leased panels are reported differently from owned ones."}),fld("seller.energy.size","System size (kW)",{opt:1,dk:1,max:12})):"")+
      grid(fld("seller.energy.cert","Energy certificate or rating",{t:"sel",opts:"certs",opt:1}),fld("seller.energy.certDoc","Do you have the paperwork?",{t:"seg",opts:"yn",opt:1}))+
      fld("seller.eff","Other energy features",{t:"chips",opts:"efficiency",opt:1})+
      fld("seller.mit","Protection from fire, flood or earthquake",{t:"chips",opts:"mitigation",opt:1})+
@@ -765,10 +770,42 @@ const STEP_FN={
   return callout("This is a list of what you have on hand, and you decide what to share. City and county offices often keep permit records, so you can ask them if you cannot find a copy.")+
    block("Papers",DOCS.map(d=>'<div class="docrow"><div class="dt"><strong>'+esc(d.l)+'</strong><span class="ask">Ask: '+esc(d.ask)+'</span></div>'+
      fld("seller.docs."+d.v+".have",d.l,{t:"seg",opts:[{v:"have",l:"I have it"},{v:"get",l:"I can get it"},{v:"no",l:"I don't have it"}],w:"cmp",sr:1})+
-     fld("seller.docs."+d.v+".where","Where is the "+d.l.toLowerCase()+"?",{opt:1,max:60,ph:"Email, folder, drawer",w:"cmp",sr:1})+'</div>').join(""))
+     fld("seller.docs."+d.v+".where","Where is the "+d.l.toLowerCase()+"?",{opt:1,max:60,ph:"Email, folder, drawer",w:"cmp",sr:1})+'</div>').join(""))+uploadsHtml()
  },
  review(){return reviewBody()}
 };
+/* Files a seller adds. Held in memory only: they are too large to save on the device. */
+const UPLOADS=[],UP_MAX=6,UP_CHARS=3400000;
+function uploadsHtml(){
+  if(!packetMailOn())return "";
+  return block("Your documents",'<p class="why">Add a PDF or photo and name it. They go with the packet when you email it, and are not saved if you close this page.</p>'+
+    UPLOADS.map((u,i)=>'<div class="uprow"><label>What is this?<input type="text" maxlength="60" data-docname="'+i+'" value="'+esc(u.name)+'" placeholder="Roof receipt"></label><span class="small">'+esc(u.file)+'</span><button type="button" class="lnk" data-act="docRemove" data-i="'+i+'">Remove</button></div>').join("")+
+    (UPLOADS.length<UP_MAX?'<label class="btn sec add upadd">Add a document<input type="file" class="sr" data-docfile="1" accept="application/pdf,image/jpeg,image/png" multiple></label>':'')+
+    '<div class="soft" id="docErr" role="alert"></div>')
+}
+const dataOf=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=no;r.readAsDataURL(blob)});
+async function shrinkImage(file){
+  const url=URL.createObjectURL(file);
+  try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+    const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.82).split(",")[1]
+  }finally{URL.revokeObjectURL(url)}
+}
+async function addUploads(input){
+  const files=Array.from(input.files||[]);let problem="";
+  for(const f of files){
+    if(UPLOADS.length>=UP_MAX){problem="You can add up to "+UP_MAX+" documents.";break}
+    const pdf=f.type==="application/pdf";
+    if(!pdf&&!/^image\/(jpeg|png)$/.test(f.type)){problem="Use a PDF, JPG or PNG file.";continue}
+    try{
+      const data=pdf?await dataOf(f):await shrinkImage(f);
+      if(UPLOADS.reduce((n,u)=>n+u.data.length,data.length)>UP_CHARS){problem=f.name+" is too large. All documents together can be about 2.5 MB.";continue}
+      UPLOADS.push({name:f.name.replace(/\.[^.]+$/,"").slice(0,60),file:f.name.slice(0,80),data})
+    }catch(e){problem=f.name+" could not be read."}
+  }
+  renderSeller(true);const er=$("#docErr");if(er)er.textContent=problem
+}
+ACTIONS.docRemove=(b,d)=>{UPLOADS.splice(+d.i,1);renderSeller(true)};
 function tilesHtml(){
   const s=S.seller.sqft,a=+s.ag_fin||0,b=+s.bg_fin||0,n=(+s.ns_ag||0)+(+s.ns_bg||0);
   return '<div class="tile"><b>'+(a?a.toLocaleString():"-")+'</b><span>Finished above ground</span></div><div class="tile"><b>'+(b?b.toLocaleString():"-")+'</b><span>Finished in the basement</span></div>'+(isFull()?'<div class="tile"><b>'+(n?n.toLocaleString():"-")+'</b><span>Not regular living area</span></div>':'')
@@ -867,7 +904,7 @@ function reviewBody(){
    (CFG.showFinancing?'<li><div class="nx"><h4>Ask a lender about financing</h4><p>If you plan to buy, sell or refinance, you can ask for a quick financing check. It is optional.</p><div class="rowbtn"><button type="button" class="btn sec" data-go="fin">Get financing info</button></div></div></li>':'')+
    '</ol></section>';
   h+='<section class="blk" aria-labelledby="dcH"><h3 id="dcH">Everything you are getting</h3><p class="lab sm">Two documents</p><ul class="docs">'+
-   docRow("Appraiser packet","Your answers, your updates and repairs with proof, and a list of papers. It states facts and offers no opinion of value.",oBtn("packet","Preview","preview")+oBtn("packet","Download PDF","pdf")+oBtn("packet","Print","print")+(canShareFiles()?oBtn("packet","Share","share"):""))+
+   docRow("Appraiser packet","Your answers, your updates and repairs with proof, and a list of papers. It states facts and offers no opinion of value.",oBtn("packet","Preview","preview")+oBtn("packet","Download PDF","pdf")+oBtn("packet","Print","print"))+
    docRow("Prep sheet for you and your agent","What to fix first, papers to find, visit day, and notes for the seller disclosure talk. It is not the legal disclosure form, and it does not go to the appraiser.",oBtn("review","Download PDF","pdf")+oBtn("review","Preview","preview")+oBtn("review","Print","print"))+
    '</ul><p class="why">'+(leadTo()?'<button type="button" class="lnk" data-act="emailAgent">Email my agent a short note</button> (counts only, no details). ':'')+'Send a copy of the packet to your lender when the appraisal is ordered.</p></section>';
   if(g.length)h+='<section class="blk"><h3>A few things you can still add</h3><ul class="plain golist">'+g.map(x=>'<li><button type="button" class="lnk" data-act="step" data-step="'+x.s+'">'+esc(x.t)+'</button></li>').join("")+'</ul></section>';
@@ -1152,6 +1189,7 @@ function packetModel(){
   if(sv.hasWork==="n")B.push({t:"p",x:"The seller reports no work in the last 10 years."});
   else if(works.length)B.push({t:"table",plain:1,cols:[{h:"Year",w:.08},{h:"What",w:.28},{h:"Kind",w:.12},{h:"Done By",w:.18},{h:"Permit",w:.14},{h:"Proof",w:.2}],rows:works.map(w=>{const c=ix.ref((w.item||"Project")+(w.year?" "+w.year:""),w.proof);const pr=w.proof||{};return[dash(w.year),(w.item||"")+(w.what?": "+w.what:"")+(money(w.cost)?" ("+money(w.cost)+")":""),L("workKind",w.kind),[pr.who,pr.doneBy?L("doneBy",pr.doneBy):""].filter(Boolean).join(", "),pr.permit==="y"?"Yes"+(sh.permits&&pr.permitNo?", "+pr.permitNo:""):pr.permit==="nr"?"Not required":pr.permit==="n"?"No permit":"",(c?c+" ":"")+chipsText("proofTypes",pr.proof)]})});
   else B.push({t:"p",x:"Not answered."});
+  if(moreFix())B.push({t:"p",x:"Other repairs or changes needed, as reported by the seller: "+moreFix()});
   /* inspections */
   const ins=sv.insp.filter(x=>x.type);
   if(sv.hasInsp==="y"&&ins.length){bar("Inspections and Reports");B.push({t:"table",plain:1,cols:[{h:"Type",w:.25},{h:"Date",w:.15},{h:"By",w:.25},{h:"Result",w:.2},{h:"Report on Hand",w:.15}],rows:ins.map(x=>{const c=ix.ref(L("inspTypes",x.type)+(x.date?" "+x.date:""),{who:x.by,date:x.date,where:x.where,proof:x.report==="y"?{insp:true}:{}});return[L("inspTypes",x.type),dash(x.date),dash(x.by),L("inspResult",x.result),(c?c+" ":"")+(x.report==="y"?"Yes":L("yn",x.report))]})})}
@@ -1162,6 +1200,7 @@ function packetModel(){
   else B.push({t:"p",x:"No proof references were entered."});
   const dh=DOCS.filter(d=>(sv.docs[d.v]||{}).have==="have"),dg=DOCS.filter(d=>(sv.docs[d.v]||{}).have==="get");
   if(dh.length||dg.length)B.push({t:"p",x:"Supporting documents on hand: "+(dh.map(d=>d.l).join(", ")||"none marked")+(dg.length?". Can get: "+dg.map(d=>d.l).join(", "):"")+"."});
+  if(UPLOADS.length)B.push({t:"p",x:"Documents added by the seller: "+UPLOADS.map(u=>u.name||u.file).join(", ")+"."});
   B.push({t:"p",x:"Supporting documents noted are available upon request."});
   if(has(m.access)){sbar("Access");B.push({t:"p",x:m.access})}
   const un=gaps().map(g=>g.t).concat(stepsFor().filter(s=>sv.done[s.id]==="skip").map(s=>"Step skipped: "+s.t));
@@ -1169,6 +1208,7 @@ function packetModel(){
   return{title:"Appraiser packet",form:1,file:"Appraiser-Packet-"+slug(P.addr)+"-"+isoDate()+".pdf",headL:"Seller-Reported Property Information",headR:(addrOf()||"").toUpperCase(),foot:FOOT_COMMON,footLast:1,foot2:agentLine(),blocks:B}
 }
 
+const moreFix=()=>S.seller.moreFix==="y"?String(S.seller.moreFixNote||"").trim():"";
 function reviewModel(agentCopy){
   const sv=S.seller,P=sv.prop,B=[],probs=problemList(),sh=sv.share;
   const open=probs.filter(p=>p.status!=="fixed");
@@ -1186,7 +1226,8 @@ function reviewModel(agentCopy){
   const fixTbl=list=>({t:"table",cols:[{h:"Item",w:.28},{h:"Where",w:.16},{h:"Status",w:.16},{h:"Who can fix it",w:.22},{h:"Estimated cost",w:.18}],rows:list.map(p=>[p.item,dash(p.where),statusText(p),WHO_FIX[p.key]||"A qualified contractor",has(p.cost)&&p.cost!=="?"?"$"+commas(String(p.cost)):"$__________"])});
   const hl=open.filter(p=>p.health),ot=open.filter(p=>!p.health);
   B.push({t:"h2",x:"Fix list"});
-  if(!open.length)B.push({t:"p",x:"No open items listed."});
+  if(!open.length&&!moreFix())B.push({t:"p",x:"No open items listed."});
+  if(moreFix())B.push({t:"p",x:"Also mentioned: "+moreFix()});
   if(hl.length){B.push({t:"h3",x:"Safety and health (do first)"});B.push(fixTbl(hl))}
   if(ot.length){B.push({t:"h3",x:"Everything else"});B.push(fixTbl(ot))}
   B.push({t:"h2",x:"Dates"});B.push({t:"kv",x:[["Appraisal visit",sv.meta.inspect||"______________"]],cols:1});
@@ -1332,9 +1373,10 @@ function pdfFromModel(m){
     const f=d.getNumberOfPages()===1;let lg=!!BR.logo,yy;const same=!!BN&&cl(m.headL).toLowerCase()===BN.toLowerCase();
     d.setFillColor(4,7,9);
     if(f){d.rect(0,0,W,82,"F");d.setFillColor(...C.acc);d.rect(0,82,W,2.5,"F");
-      if(lg){try{d.addImage(BR.logo,"PNG",M,15,78,52)}catch(e){lg=false}}
-      if(!lg&&BN){const tb=fit(BN.toUpperCase(),DF,DS,12,260,8,1);d.setTextColor(255,250,239);d.text(tb,M,45,{charSpace:1})}
-      const av=CW-(lg?96:(BN?Math.min(280,BN.length*9+20):0));
+      let off=0;if(CFG.pdfPhoto){try{d.addImage(CFG.pdfPhoto,/^data:image\/png/.test(CFG.pdfPhoto)?"PNG":"JPEG",M,15,52,52);off=62}catch(e){}}
+      if(lg){try{d.addImage(BR.logo,"PNG",M+off,15,78,52)}catch(e){lg=false}}
+      if(!lg&&BN){const tb=fit(BN.toUpperCase(),DF,DS,12,260-off,8,1);d.setTextColor(255,250,239);d.text(tb,M+off,45,{charSpace:1})}
+      const av=CW-off-(lg?96:(BN?Math.min(280,BN.length*9+20):0));
       if(same){const t=fit(cl(m.headR||"").toUpperCase(),DF,DS,11.5,av,7.5);d.setTextColor(251,251,251);d.text(t,W-M,45,{align:"right"})}
       else{const t1=fit(cl(m.headL).toUpperCase(),DF,DS,11.5,av,7.5);d.setTextColor(251,251,251);d.text(t1,W-M,38,{align:"right"});const t2=fit(cl(m.headR||""),BF,"normal",8.5,av,7);d.setTextColor(214,218,218);d.text(t2,W-M,54,{align:"right"})}
       yy=100}
@@ -1468,7 +1510,7 @@ async function submitMp(ev){
   err.textContent="";busy(btn,true);btn.textContent="Sending";
   try{
     await ensurePdf();const m=MODELS.packet();mp.rid=mp.rid||rid();
-    const ok=await postMail({type:"appraisal",clientName:mp.name.trim(),clientEmail:em,agentKey:CFG.agentKey,pdf:pdfB64(m),filename:m.file,consent:{contact:true,wordingVersion:MAIL_CONSENT_VERSION,at:new Date().toISOString()},requestId:mp.rid});
+    const ok=await postMail({type:"appraisal",clientName:mp.name.trim(),clientEmail:em,agentKey:CFG.agentKey,pdf:pdfB64(m),filename:m.file,files:UPLOADS.map(u=>({name:u.name||u.file,data:u.data})),consent:{contact:true,wordingVersion:MAIL_CONSENT_VERSION,at:new Date().toISOString()},requestId:mp.rid});
     if(!ok)throw new Error("send");
     mp.sent="Sent. "+(hasAgent()?agentName():"Your agent")+" has the packet, and a copy is on its way to "+em+".";renderSeller(true);announce("Packet sent")
   }catch(e){err.textContent="The email did not go through. Download the PDF above, or try again.";busy(btn,false);btn.textContent="Send to my agent"}
@@ -1626,7 +1668,7 @@ function navItems(){
 }
 const initials=n=>String(n||"").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
 function renderHeader(){
-  const face=CFG.logoUrl?"":CFG.photoUrl?'<img class="face" src="'+esc(CFG.photoUrl)+'" alt="" width="44" height="44">':(CFG.agentName?'<span class="face mono" aria-hidden="true">'+esc(initials(CFG.agentName))+'</span>':"");
+  const face=CFG.photoUrl?'<img class="face" src="'+esc(CFG.photoUrl)+'" alt="" width="44" height="44">':(CFG.agentName&&!CFG.logoUrl?'<span class="face mono" aria-hidden="true">'+esc(initials(CFG.agentName))+'</span>':"");
   const brand=(CFG.logoUrl?'<img class="logo" src="'+esc(CFG.logoUrl)+'" alt="'+esc(CFG.brokerage||agentName())+'" height="46">':"")+'<button type="button" class="brand" data-go="home" aria-label="Home, '+esc(agentName()+(CFG.brokerage?", "+CFG.brokerage:""))+'">'+face+'<span class="bt"><span class="bn">'+esc(agentName())+'</span>'+(CFG.brokerage?'<span class="bs">'+esc(CFG.brokerage)+'</span>':"")+'</span></button>';
   const cmp=CFG.chrome==="compact";$("#hdr").closest("header").classList.toggle("compact",cmp);$("#hdr").innerHTML=(cmp?"":'<div class="hb">'+brand+'</div>')+'<nav aria-label="Main"><ul>'+navItems().map(a=>'<li><button type="button" class="nv'+(S.ui.view===a[0]?" cur":"")+'" data-go="'+a[0]+'"'+(S.ui.view===a[0]?' aria-current="page"':"")+'>'+esc(a[1])+'</button></li>').join("")+'</ul></nav>'
 }
@@ -1711,9 +1753,11 @@ function hostEl(){
   host.classList.add("lrg-appraisal");return host;
 }
 function mount(){
-  const host=hostEl();ROOT=host;
+  const host=hostEl();ROOT=host;if(CFG.theme)host.dataset.theme=CFG.theme;
   host.innerHTML='<a class="sr skip" href="#aptMain">Skip to content</a>'+(CFG.showDraftNotice&&!CFG.complianceCleared?'<div class="draftbar" role="note"><div class="wrap">Draft for review: not for client use until compliance review is complete</div></div>':"")+'<header class="top"><div class="wrap" id="hdr"></div></header><main id="aptMain" class="wrap"><section class="view" id="v-home"></section><section class="view" id="v-seller" hidden></section><section class="view" id="v-buyer" hidden></section><section class="view" id="v-fin" hidden></section><section class="view" id="v-agent" hidden></section><section class="view" id="v-privacy" hidden></section></main><footer class="foot"><div class="wrap" id="ftr"></div></footer><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="live" class="sr" aria-live="polite"></div><div id="ov" class="ov" hidden></div>';
   host.addEventListener("click",onClick);host.addEventListener("change",onChange);host.addEventListener("change",onFile);host.addEventListener("input",onInput);
+  host.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.docfile)addUploads(e.target)});
+  host.addEventListener("input",e=>{const i=e.target.dataset&&e.target.dataset.docname;if(i!==undefined&&UPLOADS[i])UPLOADS[i].name=e.target.value});
   host.addEventListener("submit",e=>{if(e.target.id==="finForm")submitFin(e);else if(e.target.id==="mpForm")submitMp(e)});
   host.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#ov").hidden)ACTIONS.ovClose();if(e.key==="Enter"&&e.target.id==="newHome"){e.preventDefault();ACTIONS.addHome()}});
   host.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.sec){S.ui.bOpen[d.dataset.sec]=d.open}},true);
