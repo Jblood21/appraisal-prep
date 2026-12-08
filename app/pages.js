@@ -8,25 +8,28 @@ const CSS = "/site.css?v=" + ver("site.css"), JS = "/form.js?v=" + ver("form.js"
 
 export const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-export function page(title, body, { user = null, narrow = false, admin = false } = {}) {
+export function page(title, body, { user = null, narrow = false, admin = false, bare = false } = {}) {
   const nav = user
     ? `<a href="/dashboard">My page</a><a href="/profile">My details</a>${admin ? '<a href="/admin">Accounts</a>' : ""}<form method="post" action="/logout"><button class="link">Sign out</button></form>`
     : `<a href="/login">Sign in</a><a class="btn small" href="/signup">Create account</a>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} | Appraisal Prep</title><link rel="stylesheet" href="${CSS}"></head><body>
-<header class="bar"><a class="mark" href="/">Appraisal Prep</a><nav>${nav}</nav></header>
-<main class="${narrow ? "narrow" : ""}">${body}</main><script src="${JS}"></script></body></html>`;
+${bare ? body : `<header class="bar"><a class="mark" href="/">Appraisal Prep</a><nav>${nav}</nav></header>
+<main class="${narrow ? "narrow" : ""}">${body}</main>`}<script src="${JS}"></script></body></html>`;
 }
 
 const note = (msg, bad) => msg ? `<p class="note${bad ? " bad" : ""}" role="${bad ? "alert" : "status"}">${esc(msg)}</p>` : "";
 const input = (name, label, { type = "text", value = "", required = true, auto = "", hint = "", max = 120, min } = {}) =>
   `<label><span>${label}${required ? "" : ' <span class="opt">optional</span>'}</span><input name="${name}" type="${type}" value="${esc(value)}" maxlength="${max}"${min ? ` minlength="${min}"` : ""}${required ? " required" : ""}${auto ? ` autocomplete="${auto}"` : ""}>${hint ? `<small>${hint}</small>` : ""}</label>`;
 
-export const landing = () => `
-<section class="intro"><div><h1>Your own appraisal prep page for your clients</h1>
-<p>Add your details and photo. Once approved, share one link. Sellers and buyers use it, and every page and PDF carries your name.</p>
-<p class="actions"><a class="btn" href="/signup">Create account</a><a class="btn alt" href="/login">Sign in</a></p></div>
-<ol class="steps"><li><b>Create your account</b><span>Email and password.</span></li><li><b>Add your details</b><span>Photo, brokerage, phone and logo.</span></li><li><b>Share your link</b><span>Or place it on your website.</span></li></ol></section>`;
+const CTA = '<div class="cta-row"><a class="btn" href="/signup">Create account</a><a class="btn alt" href="/login">Sign in</a></div>';
+const list = a => "<ul>" + a.map(x => `<li>${x}</li>`).join("") + "</ul>";
+export const landing = () => `<div class="home">
+<div class="hero"><header class="wrap top"><a class="mark" href="/">Appraisal Prep</a><nav><a href="/login">Sign in</a><a class="btn small" href="/signup">Create account</a></nav></header>
+<div class="wrap copy"><div><h1>Help your clients get ready for the appraisal</h1><p>Your own page with your photo and brokerage. Sellers and buyers use it, and the documents they make carry your name.</p>${CTA}</div></div></div>
+<main><ol class="wrap tiles"><li><h2>Create your account</h2><p>Sign up with your email and a password.</p></li><li><h2>Add your details</h2><p>Your photo, brokerage, phone and logo.</p></li><li><h2>Share your link</h2><p>Once approved, send it to clients or place it on your website.</p></li></ol>
+<section class="wrap gets"><h2>What your clients get</h2><div><article><h3>Sellers</h3>${list(["A packet of home facts to hand to the appraiser", "A prep sheet: what to fix first and papers to find", "A step by step walk through the home"])}</article><article><h3>Buyers</h3>${list(["A checklist to use while touring homes", "A summary of each walk-through", "A side by side home comparison"])}</article></div></section>
+<section class="band"><h2>Set up your page</h2>${CTA}</section></main></div>`;
 
 export const signup = ({ error = "", email = "" } = {}) => `<h1>Create account</h1>${note(error, true)}
 <form method="post" class="card">${input("email", "Email", { type: "email", value: email, auto: "email" })}

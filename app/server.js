@@ -170,7 +170,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       const sid = /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie || "")?.[1];
       const user = await viewerOf(req);
       const admin = isOwner(user);
-      const view = (title, body, narrow = true, status = 200) => send(status, P.page(title, body, { user, narrow, admin }), undefined, { "content-security-policy": "default-src 'self'; img-src 'self' data: blob: " + base + "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'" });
+      const view = (title, body, narrow = true, status = 200, bare = false) => send(status, P.page(title, body, { user, narrow, admin, bare }), undefined, { "content-security-policy": "default-src 'self'; img-src 'self' data: blob: " + base + "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'" });
       const cookie = (v, age) => ({ "set-cookie": `sid=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? "; Secure" : ""}` });
       const signIn = async (id, to) => {
         const t = token();
@@ -179,7 +179,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         return go(to, cookie(t, SESSION_DAYS * 86400));
       };
 
-      if (path === "/") return user ? go("/dashboard") : view("Welcome", P.landing(), false);
+      if (path === "/") return user ? go("/dashboard") : view("Welcome", P.landing(), false, 200, true);
 
       if (path === "/signup") {
         if (user) return go("/dashboard");
