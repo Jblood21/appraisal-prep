@@ -53,7 +53,7 @@
 .lrg-appraisal .nv{min-height:var(--tap-min);padding:0 var(--sp-3);background:none;border:0;border-bottom:2px solid transparent;font:inherit;font-size:var(--fs-small);color:var(--lrg-ink);cursor:pointer;touch-action:manipulation;transition:background var(--dur-press) var(--ease-out)}
 .lrg-appraisal .nv.cur{border-bottom-color:var(--lrg-accent);font-weight:700}
 @media (hover:hover) and (pointer:fine){.lrg-appraisal .nv:hover{background:var(--lrg-surface)}}
-.lrg-appraisal main{padding-top:var(--sp-5);padding-bottom:var(--sp-7);min-height:60vh}
+.lrg-appraisal main.wrap{padding-top:var(--sp-5);padding-bottom:var(--sp-7);min-height:60vh}
 .lrg-appraisal .view>*{animation:aptIn var(--dur-base) var(--ease-out) both}
 @keyframes aptIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.lrg-appraisal .view>*{animation:none}}
@@ -86,7 +86,7 @@
 .lrg-appraisal .choice{background:var(--lrg-bg);border:1px solid var(--lrg-line);border-radius:var(--r-md);box-shadow:var(--shadow-1);padding:var(--sp-5);display:flex;flex-direction:column;align-items:flex-start}
 .lrg-appraisal .choice h2{margin-bottom:var(--sp-2)}
 .lrg-appraisal .choice p{max-width:44ch}
-.lrg-appraisal .choice .meta{font-size:var(--fs-small);color:var(--lrg-ink-2);margin-bottom:var(--sp-4);margin-top:auto;padding-top:var(--sp-2)}
+.lrg-appraisal .choice .meta{font-size:var(--fs-small);color:var(--lrg-ink-2);margin-bottom:var(--sp-4);padding-top:var(--sp-2)}
 .lrg-appraisal .datenote{max-width:68ch;margin:var(--sp-5) 0 var(--sp-6);padding-left:var(--sp-4);border-left:3px solid var(--lrg-accent);color:var(--lrg-ink-2)}
 .lrg-appraisal .blk{margin:0 0 var(--sp-6)}
 .lrg-appraisal .blk>h3{border-bottom:1px solid var(--lrg-line);padding-bottom:var(--sp-2);margin-top:var(--sp-5)}
@@ -129,8 +129,6 @@
 .lrg-appraisal .pr:focus-visible{outline:2px solid var(--lrg-focus);outline-offset:-2px;border-radius:3px}
 .lrg-appraisal .plan[data-plan=seller] .pr[data-room=issues] .pl,.lrg-appraisal .plan[data-plan=buyer] .pr[data-room=out] .pl{left:50%;transform:translateX(-50%);bottom:6px}
 .lrg-appraisal .plan[data-plan=seller] .pr[data-room=issues] .pn,.lrg-appraisal .plan[data-plan=buyer] .pr[data-room=out] .pn{left:calc(50% - 11px);top:14px}
-.lrg-appraisal .plan[data-plan=seller] .pr[data-room=sys] .pl{left:auto;right:calc(100% + 2px);bottom:auto;top:10px;white-space:nowrap}
-.lrg-appraisal .plan[data-plan=seller] .pr[data-room=sys] .pn{left:auto;right:auto;left:50%;margin-left:-11px;top:auto;bottom:2px}
 .lrg-appraisal .plan[data-plan=seller] .pr[data-room=site] .pl{left:2px;max-width:none}
 .lrg-appraisal .plan[data-plan=buyer] .pr[data-room=bath] .pl{left:1px;padding:1px 3px}
 .lrg-appraisal .hero-plan .pr[style*="left:50%"] .pl,.lrg-appraisal .hero-plan .pr:nth-child(4) .pl{left:50%;transform:translateX(-50%);bottom:6px}
@@ -239,7 +237,7 @@
 .lrg-appraisal .dr h4{margin-bottom:2px}
 .lrg-appraisal .dr p{margin:0;color:var(--lrg-ink-2);font-size:var(--fs-small);max-width:60ch}
 .lrg-appraisal .dr .rowbtn .btn{min-height:46px;padding:0 var(--sp-4);font-size:1rem}
-.lrg-appraisal .golist{list-style:none;padding:0}
+.lrg-appraisal ul.golist{list-style:none;padding:0}
 .lrg-appraisal .golist li{margin:0}
 .lrg-appraisal .addrow{display:flex;gap:var(--sp-3);align-items:flex-end;flex-wrap:wrap}
 .lrg-appraisal .addrow .f{flex:1;min-width:200px;margin:0}
@@ -337,7 +335,7 @@ html.apt-lock,html.apt-lock body{overflow:visible}}
 .lrg-appraisal .rowbtn .btn{flex:1 1 100%}
 .docs .rowbtn .btn{flex:1 1 auto;width:auto}
 .lrg-appraisal .bar-act .btn{width:auto;flex:1;padding:0 var(--sp-3)}
-.lrg-appraisal .bar-act .btn.sec{flex:0 0 96px}
+.lrg-appraisal .bar-act .btn.sec{flex:0 0 auto;min-width:96px}
 .lrg-appraisal .tbl table{min-width:480px}
 .lrg-appraisal .logo{max-width:110px;padding-left:var(--sp-3)}
 .lrg-appraisal .nv{padding:0 var(--sp-2)}
@@ -455,7 +453,7 @@ html.apt-lock,html.apt-lock body{overflow:visible}}
 .lrg-appraisal .prose h1{margin-top:var(--sp-6,2rem);font-size:clamp(1.8rem,5vw,2.6rem)}
 
 /* ---------- 2026-12 layout pass: readable hero, agent card, tidier header and phone layout ---------- */
-.lrg-appraisal .top .logo{height:52px}
+.lrg-appraisal .top .logo{height:52px;max-width:180px;object-fit:contain}
 .lrg-appraisal .hero{text-align:left;justify-items:stretch;padding:var(--sp-6) var(--sp-6);gap:var(--sp-6)}
 .lrg-appraisal .hero h1{font-size:clamp(1.7rem,3.4vw,2.5rem);max-width:22ch}
 .lrg-appraisal .hero p{margin-left:0;margin-right:0;max-width:62ch;font-size:1.0625rem}
@@ -466,7 +464,7 @@ html.apt-lock,html.apt-lock body{overflow:visible}}
 .lrg-appraisal .ha span:not(.ha-face){color:rgba(255,255,255,.75);font-size:var(--fs-small)}
 .lrg-appraisal .ha a{color:#fff;font-size:var(--fs-small);min-height:32px;display:inline-flex;align-items:center}
 @media (min-width:900px){.lrg-appraisal .hero{grid-template-columns:minmax(0,1fr) 264px!important;align-items:center}}
-.lrg-appraisal .choice .btn{margin-top:auto}
+
 @media (max-width:640px){
 .lrg-appraisal .hero{padding:var(--sp-5) var(--sp-4);gap:var(--sp-4);margin-top:0}
 .lrg-appraisal .hero p{font-size:1rem}
@@ -484,3 +482,7 @@ html.apt-lock,html.apt-lock body{overflow:visible}}
 .lrg-appraisal[data-theme="charcoal"]{--lrg-dark:#121416;--lrg-foot:#1E2124;--lrg-top:#2B2F33;--lrg-accent:#44505A;--lrg-accent-hover:#323B43;--lrg-focus:#323B43;--lrg-surface:#F3F4F5;--lrg-line:#D9DDE0;--lrg-accent-on-dark:#CFAF6E}
 .lrg-appraisal .uprow{display:grid;gap:var(--sp-1);justify-items:start;padding:var(--sp-3) 0;border-bottom:1px solid var(--lrg-line)}.lrg-appraisal .uprow label{display:grid;gap:var(--sp-1);width:100%;font-weight:600}
 .lrg-appraisal .upadd{display:inline-flex;align-items:center;cursor:pointer}.lrg-appraisal .upadd:focus-within{outline:2px solid var(--lrg-focus);outline-offset:2px}
+.lrg-appraisal .g.g3>.f>.inl,.lrg-appraisal .g.g3>.f>select{margin-top:0}
+.lrg-appraisal .steplist li:has(+.optlab) .pr{border-bottom:0}
+@media screen and (max-width:640px){.lrg-appraisal .top .logo{max-width:100px}}
+@media screen and (max-width:480px){.lrg-appraisal .top .brand .bn{font-size:1rem}.lrg-appraisal .ovbar .rowbtn{width:100%;flex-wrap:nowrap}.lrg-appraisal .ovbar .rowbtn .btn{flex:1;min-height:44px;padding:0 8px;font-size:.75rem}.doc dl.fg.c2{grid-template-columns:1fr}}

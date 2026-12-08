@@ -13,9 +13,10 @@ create table if not exists tokens(hash text primary key, user_id int not null re
 export async function openDb(url = process.env.DATABASE_URL) {
   if (url) {
     const { default: pg } = await import("pg");
-    const pool = new pg.Pool({ connectionString: url, max: 5, ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : undefined });
+    const pool = new pg.Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 5000, query_timeout: 10000, ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : undefined });
     pool.on("error", () => {});
     await pool.query(SCHEMA);
+    await pool.query("alter table users add column if not exists approved boolean not null default false");
     await pool.query("alter table users add column if not exists theme text not null default ''");
     return { temporary: false, q: async (sql, args) => (await pool.query(sql, args)).rows };
   }

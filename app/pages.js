@@ -13,7 +13,7 @@ export function page(title, body, { user = null, narrow = false, admin = false, 
     ? `<a href="/dashboard">My page</a><a href="/profile">My details</a>${admin ? '<a href="/admin">Accounts</a>' : ""}<form method="post" action="/logout"><button class="link">Sign out</button></form>`
     : `<a href="/login">Sign in</a><a class="btn small" href="/signup">Create account</a>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} | Appraisal Prep</title><link rel="stylesheet" href="${CSS}"></head><body>
+<title>${esc(title)} | Appraisal Prep</title><link rel="stylesheet" href="${CSS}"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23245f60'/%3E%3Cpath d='M6 16L16 7l10 9v10H6z' fill='white'/%3E%3C/svg%3E"></head><body>
 ${bare ? body : `<header class="bar"><a class="mark" href="/">Appraisal Prep</a><nav>${nav}</nav></header>
 <main class="${narrow ? "narrow" : ""}">${body}</main>`}<script src="${JS}"></script></body></html>`;
 }
@@ -32,20 +32,20 @@ export const landing = () => `<div class="home">
 <section class="band"><h2>Set up your page</h2>${CTA}</section></main></div>`;
 
 export const signup = ({ error = "", email = "" } = {}) => `<h1>Create account</h1>${note(error, true)}
-<form method="post" class="card">${input("email", "Email", { type: "email", value: email, auto: "email" })}
+<form method="post" class="card">${input("email", "Email", { type: "email", value: email, auto: "username" })}
 ${input("password", "Password", { type: "password", auto: "new-password", min: 10, hint: "At least 10 characters." })}
 <button class="btn">Create account</button></form><p class="alt-link">Already have an account? <a href="/login">Sign in</a></p>`;
 
 export const login = ({ error = "", msg = "", email = "" } = {}) => `<main class="signin"><div class="box"><div class="side"><a class="mark" href="/">Appraisal Prep</a>
 <div class="in"><div><h1>Welcome back</h1><p class="sub">Sign in to your appraisal prep page.</p></div>${note(msg)}${note(error, true)}
-<form method="post">${input("email", "Email", { type: "email", value: email, auto: "email" })}
+<form method="post">${input("email", "Email", { type: "email", value: email, auto: "username" })}
 ${input("password", "Password", { type: "password", auto: "current-password" })}
 <p class="forgot"><a href="/forgot">Forgot password</a></p><button class="btn">Sign in</button></form>
 <p class="new">New here? <a href="/signup">Create account</a></p></div></div>
 <div class="shot"><div class="cap"><b>Help your clients get ready for the appraisal</b>Your photo, your brokerage and one link to share.</div></div></div></main>`;
 
 export const forgot = ({ msg = "" } = {}) => `<h1>Reset your password</h1>${note(msg)}
-<form method="post" class="card">${input("email", "Email", { type: "email", auto: "email" })}<button class="btn">Email me a link</button></form>`;
+<form method="post" class="card">${input("email", "Email", { type: "email", auto: "email" })}<button class="btn">Email me a link</button></form><p class="alt-link"><a href="/login">Back to sign in</a></p>`;
 
 export const reset = ({ token = "", error = "" } = {}) => `<h1>Choose a new password</h1>${note(error, true)}
 <form method="post" class="card"><input type="hidden" name="token" value="${esc(token)}">
@@ -54,35 +54,35 @@ ${input("password", "New password", { type: "password", auto: "new-password", mi
 // key: [label, accent color used in emails]. The empty key is the default teal.
 export const THEMES = { "": ["Teal", "#328081"], navy: ["Navy", "#27496F"], forest: ["Forest", "#2F6B4F"], burgundy: ["Burgundy", "#8A3443"], charcoal: ["Charcoal", "#44505A"] };
 const themes = current => `<fieldset class="themes"><legend>Color theme for your page</legend>${Object.entries(THEMES).map(([k, [label]]) => `<label><input type="radio" name="theme" value="${k}"${(current || "") === k ? " checked" : ""}><span class="sw ${k || "teal"}"></span>${label}</label>`).join("")}</fieldset>`;
-const picture = (name, label, current, hint, kind) => `<fieldset class="pic" data-kind="${kind}"><legend>${label} <span class="opt">optional</span></legend>
+const picture = (name, label, current, hint, kind, picked = "") => `<fieldset class="pic" data-kind="${kind}"><legend>${label} <span class="opt">optional</span></legend>
 <div class="frame ${kind}"><img alt="" ${current ? `src="${current}"` : "hidden"}></div>
-<div><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="${label}"><input type="hidden" name="${name}">
+<div><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="${label}"><input type="hidden" name="${name}" value="${esc(picked)}">
 <small>${hint}</small>${current ? `<label class="check"><input type="checkbox" name="remove_${name}" value="1">Remove</label>` : ""}</div></fieldset>`;
 
-export const profile = ({ u, error = "", first = false }) => `<h1>${first ? "Set up your page" : "My details"}</h1>
+export const profile = ({ u, error = "", first = false, picked = {} }) => `<h1>${first ? "Set up your page" : "My details"}</h1>
 <p>${first ? "Clients see these on your page, your PDFs and your emails." : "Changes show on your page right away."}</p>${note(error, true)}
 <form method="post" class="card">
-${picture("photo", "Your photo", u.photo, "A square head shot works best.", "photo")}
+${picture("photo", "Your photo", u.photo, "A square head shot works best.", "photo", picked.photo)}
 <div class="two">${input("name", "Full name", { value: u.name, auto: "name" })}${input("title", "Title", { value: u.title, required: false })}</div>
 ${input("brokerage", "Brokerage or company", { value: u.brokerage, auto: "organization" })}
 <div class="two">${input("phone", "Phone", { type: "tel", value: u.phone, auto: "tel", max: 30 })}${input("license", "License number", { value: u.license, required: false, max: 40 })}</div>
 ${input("website", "Website", { value: u.website, required: false, hint: "For example yourname.com", max: 190 })}
-${picture("logo", "Company logo", u.logo, "Use a light or white version. It sits on a dark header.", "logo")}
+${picture("logo", "Company logo", u.logo, "Use a light or white version. It sits on a dark header.", "logo", picked.logo)}
 ${themes(u.theme)}
-<p class="hint">Client emails go to you at <b>${esc(u.email)}</b>.</p>
+<p class="hint">Packet emails from your page are copied to you at <b>${esc(u.email)}</b> and to Alan Blood at Summit Home Loans. Financing requests go to Summit Home Loans.</p>
 <button class="btn">${first ? "Create my page" : "Save"}</button></form>`;
 
-export const dashboard = ({ u, link, snippet, canVerify, live, msg = "" }) => `<h1>${live || u.disabled ? "Your page is ready" : "Waiting for approval"}</h1>${note(msg)}
-${!live && !u.disabled ? '<p class="note warn">Only you can see your page until it is approved. You can preview it now.</p>' : ""}
+export const dashboard = ({ u, link, snippet, canVerify, live, msg = "" }) => `<h1>${u.disabled ? "Your page is off" : live ? "Your page is ready" : "Waiting for approval"}</h1>${note(msg)}
+${!live && !u.disabled ? '<p class="note warn">Only you and the site owner can see your page until it is approved. You can preview it now.</p>' : ""}
 ${u.disabled ? note("This account is turned off, so your page is not available.", true) : ""}
-${!u.verified ? `<div class="note warn"><p>Confirm your email to turn on emailing packets from your page.${canVerify ? "" : " Email is not set up on this site yet."}</p>${canVerify ? '<form method="post" action="/verify/send"><button class="btn small">Send the confirmation email</button></form>' : ""}</div>` : ""}
-<section class="card"><h2>Share your link</h2><div class="copy"><input readonly value="${esc(link)}" aria-label="Your link"><button type="button" class="btn small" data-copy>Copy</button></div>
+${!u.verified && !u.disabled ? `<div class="note warn"><p>Emailing packets needs a confirmed email and an approved page.${canVerify ? "" : " Email is not set up on this site yet."}</p>${canVerify ? '<form method="post" action="/verify/send"><button class="btn small">Send the confirmation email</button></form>' : ""}</div>` : ""}
+${u.disabled ? "" : `<section class="card"><h2>Share your link</h2><div class="copy"><input readonly value="${esc(link)}" aria-label="Your link"><button type="button" class="btn small" data-copy>Copy</button></div>
 <p class="actions"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Open my page</a><a class="btn alt" href="/profile">Edit my details</a></p></section>
-<section class="card"><h2>Put it on your website or Lofty</h2><p>Paste this into an embed or HTML block.</p><div class="copy"><textarea readonly rows="4" aria-label="Embed code">${esc(snippet)}</textarea><button type="button" class="btn small" data-copy>Copy</button></div></section>`;
+<section class="card"><h2>Put it on your website or Lofty</h2><p>Paste this into an embed or HTML block.</p><div class="copy"><textarea readonly rows="4" aria-label="Embed code">${esc(snippet)}</textarea><button type="button" class="btn small" data-copy>Copy</button></div></section>`}`;
 
-export const adminList = rows => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug && !r.disabled ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.disabled ? "Off" : !r.approved ? "Waiting for approval" + (r.verified ? "" : ", email not confirmed") : r.verified ? "On" : "Email not confirmed"}</td><td><form method="post" class="actions"><input type="hidden" name="id" value="${r.id}">${!r.approved && !r.disabled ? '<button class="btn small" name="do" value="approve">Approve</button>' : ""}<button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form></td></tr>`).join("")}</tbody></table></div>`;
+export const adminList = (rows, me) => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug && !r.disabled ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.id === me ? "On" : r.disabled ? "Off" : !r.approved ? "Waiting for approval" + (r.verified ? "" : ", email not confirmed") : r.verified ? "On" : "Email not confirmed"}</td><td>${r.id === me ? "" : `<form method="post" class="actions"><input type="hidden" name="id" value="${r.id}">${!r.approved && !r.disabled ? '<button class="btn small" name="do" value="approve">Approve</button>' : ""}<button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form>`}</td></tr>`).join("")}</tbody></table></div>`;
 
-export const message = (title, text) => `<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a class="btn" href="/">Continue</a></p>`;
+export const message = (title, text, href = "/", label = "Go to home page") => `<h1>${esc(title)}</h1><div class="card"><p>${esc(text)}</p><p><a class="btn" href="${href}">${label}</a></p></div>`;
 
 export const clientPage = (name, slug, script) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Appraisal Prep with ${esc(name)}</title><meta name="referrer" content="no-referrer"><style>html{-webkit-text-size-adjust:100%}body{margin:0;background:#fff}</style></head>

@@ -8,8 +8,8 @@
       var url = URL.createObjectURL(f), src = new Image();
       src.onload = function () {
         var logo = box.dataset.kind === "logo", c = document.createElement("canvas"), g = c.getContext("2d");
-        // Photo: centered square. Logo: fitted inside a 3 by 2 box so the PDF never stretches it.
-        c.width = logo ? 600 : 480; c.height = logo ? 400 : 480;
+        // Photo: centered square. Logo: keeps its own shape, so a wide logo is not shrunk inside a box.
+        c.width = logo ? 600 : 480; c.height = logo ? Math.max(120, Math.min(400, Math.round(600 * src.height / src.width))) : 480;
         var s = (logo ? Math.min : Math.max)(c.width / src.width, c.height / src.height);
         g.drawImage(src, (c.width - src.width * s) / 2, (c.height - src.height * s) / 2, src.width * s, src.height * s);
         out.value = logo ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.86);

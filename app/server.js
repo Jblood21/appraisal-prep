@@ -53,7 +53,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
   const admins = String(env.ADMIN_EMAILS || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
   const files = fs.readdirSync(assets);
   const script = files.find(f => /^appraisal-prep\..*\.min\.js$/.test(f));
-  const canEmail = !!env.RESEND_API_KEY;
+  const canEmail = !!(env.RESEND_API_KEY && env.FROM_ADDRESS);
   const scriptVer = sha(fs.readFileSync(assets + script, "utf8")).slice(0, 8); // a new build is never served from an old browser copy
 
   async function sendMail(to, subject, line, url) {
@@ -62,7 +62,9 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       method: "POST",
       headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ from: `Appraisal Prep <${env.FROM_ADDRESS}>`, to: [to], subject, text: line + "\n\n" + url, html: `<p>${P.esc(line)}</p><p><a href="${P.esc(url)}">${P.esc(url)}</a></p>` })
+      , signal: AbortSignal.timeout(10_000)
     }).catch(() => null);
+    if (!r || !r.ok) console.error("email failed:", r ? r.status : "no reply");
     return !!r && r.ok;
   }
   async function linkToken(userId, kind, hours) {
@@ -94,6 +96,8 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
     return sid ? (await q("select u.* from sessions s join users u on u.id=s.user_id where s.hash=$1 and s.expires>now()", [sha(sid)]))[0] : null;
   };
 
+  const sends = new Map();
+
   // The mailer code is the same one the single-agent site uses. It is given a roster holding only this agent.
   async function mail(req, raw, origin) {
     let b; try { b = JSON.parse(raw); } catch { return new Response('{"ok":false}', { status: 400 }); }
@@ -101,15 +105,18 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
     const u = (await q("select * from users where slug=$1", [slug]))[0];
     if (!canSee(u, await viewerOf(req))) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
     if (b.type !== "check" && !(u.verified && live(u))) return new Response('{"ok":false,"error":"not_available"}', { status: 403 });
-    if (b.type !== "check" && tooMany("sends:" + u.id, 25, 86_400_000)) return new Response('{"ok":false,"error":"slow_down"}', { status: 429 });
+    const day = Math.floor(Date.now() / 86_400_000), used = sends.get(u.id), count = used && used.day === day ? used.n : 0;
+    if (b.type !== "check" && count >= 25) return new Response('{"ok":false,"error":"slow_down"}', { status: 429 });
     const agent = {
       name: u.name, title: u.title, brokerage: u.brokerage, email: u.email, phone: u.phone, license: u.license, website: u.website,
       fromName: `${u.name} | ${u.brokerage}`.replace(/[<>"@,;]/g, ""), photo: imgUrl(u, "photo"), logo: imgUrl(u, "logo"), uiLogo: imgUrl(u, "logo"), pdfLogo: u.logo, pdfPhoto: u.photo, theme: u.theme, accent: P.THEMES[u.theme]?.[1] || "", active: true
     };
     const headers = { Origin: origin, "Content-Type": "application/json" };
     for (const h of ["x-forwarded-for", "cf-connecting-ip"]) if (req.headers[h]) headers[h] = req.headers[h];
-    return worker.fetch(new Request(base + "/api/mail", { method: "POST", headers, body: JSON.stringify({ ...b, agentKey: slug, linkKey: "", agentEmail: "" }) }),
+    const reply = await worker.fetch(new Request(base + "/api/mail", { method: "POST", headers, body: JSON.stringify({ ...b, agentKey: slug, linkKey: "", agentEmail: "" }) }),
       { ...env, ROSTER_URL: "", AGENTS: JSON.stringify({ [slug]: agent }), ALLOWED_ORIGINS: origin, PRIVACY_URL: env.PRIVACY_URL || "" });
+    if (b.type !== "check" && reply.ok) sends.set(u.id, { day, n: count + 1 });
+    return reply;
   }
 
   let busy = 0;
@@ -155,7 +162,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         const a = /^\/a\/([a-z0-9-]+)\/?$/.exec(path);
         if (a) {
           const u = (await q("select * from users where slug=$1", [a[1]]))[0];
-          return canSee(u, await viewerOf(req)) ? send(200, P.clientPage(u.name, u.slug, script + "?v=" + scriptVer)) : send(404, P.page("Not found", P.message("This page is not available", "Check the link with the person who sent it."), { narrow: true }));
+          return canSee(u, await viewerOf(req)) ? send(200, P.clientPage(u.name, u.slug, script + "?v=" + scriptVer)) : send(404, P.page("Not found", '<main class="narrow"><h1>This page is not available</h1><p>Check the link with the person who sent it.</p></main>', { bare: true }));
         }
       }
 
@@ -164,8 +171,10 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         const chunks = []; let size = 0;
         const max = path === "/api/mail" ? 4_600_000 : path === "/profile" ? 2_000_000 : 10_000;
         const big = max > 10_000;
+        if (!sameOrigin) return send(403, "Not allowed", "text/plain");
+        if (path === "/profile" && !(await viewerOf(req))) return go("/login");
         if (big && busy >= 4) return send(503, "Busy. Try again in a moment.", "text/plain");
-        if (big) { busy++; res.once("close", () => busy--); }
+        if (big) { busy++; const stall = setTimeout(() => req.destroy(), 30_000); res.once("close", () => { busy--; clearTimeout(stall); }); }
         for await (const c of req) { size += c.length; if (size > max) return send(413, "Too large", "text/plain"); chunks.push(c); }
         raw = Buffer.concat(chunks).toString("utf8");
       }
@@ -175,7 +184,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         return send(r.status, await r.text(), "application/json");
       }
       if (method === "POST" && !sameOrigin) return send(403, "Not allowed", "text/plain");
-      if (method !== "GET" && method !== "POST") return send(405, "Not allowed", "text/plain");
+      if (method !== "GET" && method !== "HEAD" && method !== "POST") return send(405, "Not allowed", "text/plain");
 
       const form = new URLSearchParams(raw);
       const field = (k, n = 120) => String(form.get(k) || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
@@ -234,7 +243,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         const pass = String(form.get("password") || "");
         if (pass.length < 10 || pass.length > 200) return view("New password", P.reset({ token: field("token", 100), error: "Use a password with at least 10 characters." }), true, 400);
         const id = await useToken(field("token", 100), "reset");
-        if (!id) return view("New password", P.message("That link has expired", "Ask for a new one from the sign in page."), true, 400);
+        if (!id) return view("New password", P.message("That link has expired", "Ask for a new one from the sign in page.", "/forgot", "Get a new link"), true, 400);
         await q("update users set pass=$1, verified=true where id=$2", [await hashPass(pass), id]);
         await q("delete from sessions where user_id=$1", [id]);
         return go("/login?reset=1");
@@ -242,10 +251,10 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       if (path === "/verify" && method === "GET") {
         const t = String(url.searchParams.get("t") || "");
         const owner = (await q("select user_id from tokens where hash=$1 and kind=$2 and expires>now()", [sha(t), "verify"]))[0]?.user_id;
-        if (owner && owner !== user?.id) return view("Email", P.message("Sign in to confirm", "Sign in to your account, then open the link in your email again."), true, 401);
+        if (owner && owner !== user?.id) return view("Email", P.message("Sign in to confirm", "Sign in to your account, then open the link in your email again.", "/login", "Sign in"), true, 401);
         const id = await useToken(t, "verify");
         if (id) await q("update users set verified=true where id=$1", [id]);
-        return view("Email", P.message(id ? "Email confirmed" : "That link has expired", id ? "Your page can now email packets." : "Sign in and send a new one."), true, id ? 200 : 400);
+        return view("Email", P.message(id ? "Email confirmed" : "That link has expired", id ? "Your page can email packets once it is approved." : "Sign in and send a new one.", id ? "/dashboard" : "/login", id ? "Go to my page" : "Sign in"), true, id ? 200 : 400);
       }
 
       if (!["/dashboard", "/profile", "/admin", "/verify/send"].includes(path)) return view("Not found", P.message("Page not found", "That address does not exist."), true, 404);
@@ -258,7 +267,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       if (path === "/profile") {
         if (method === "GET") return view("My details", P.profile({ u: user, first: !user.slug }));
         const u = { ...user, name: field("name", 60), title: field("title", 80), brokerage: field("brokerage", 80), phone: field("phone", 30), license: field("license", 40), website: webAddress(field("website", 200)), theme: Object.hasOwn(P.THEMES, field("theme", 20)) ? field("theme", 20) : "" };
-        const fail = error => view("My details", P.profile({ u, error, first: !user.slug }), true, 400);
+        const fail = error => view("My details", P.profile({ u, error, first: !user.slug, picked: Object.fromEntries(["photo", "logo"].map(k => [k, picture(String(form.get(k) || ""), k === "logo" ? ["png"] : ["jpeg", "png"]) || ""])) }), true, 400);
         for (const [k, types] of [["photo", ["jpeg", "png"]], ["logo", ["png"]]]) {
           if (form.get("remove_" + k)) u[k] = "";
           const v = String(form.get(k) || "");
@@ -293,10 +302,10 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         } else await q("update users set disabled=not disabled where id=$1 and id<>$2", [id, user.id]);
         return go("/admin");
       }
-      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled,approved from users order by approved, created desc limit 500")), false);
+      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled,approved from users order by approved, created desc limit 500"), user.id), false);
     } catch (e) {
       console.error("request failed:", e && e.code || e && e.name);
-      if (!res.headersSent) send(500, "Something went wrong. Try again.", "text/plain");
+      if (!res.headersSent) send(500, P.page("Error", P.message("Something went wrong", "Try again."), { narrow: true }));
     }
   };
 }

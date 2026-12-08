@@ -85,7 +85,7 @@ const OPTIONS={
   {v:"low",l:"Ceiling under 7 ft"},{v:"slope",l:"Sloped ceiling: less than half of the floor reaches 7 ft",confirm:"Check the ceiling rule with your appraiser."},
   {v:"duct",l:"Duct or beam under 6 ft 4 in",confirm:"Check the ceiling rule with your appraiser."},
   {v:"access",l:"Reached only through unfinished space"},{v:"stairs",l:"Attic or loft without permanent stairs"},{v:"heat",l:"No heating or cooling"},{v:"other",l:"Other"}],
- bathType:[{v:"full",l:"Full bath"},{v:"threeq",l:"Three-quarter bath",confirm:"Check how your appraiser counts a three-quarter bath."},{v:"half",l:"Half bath"}],
+ bathType:[{v:"full",l:"Full bath"},{v:"threeq",l:"Three-quarter bath",confirm:"The new appraisal report counts a shower-only bath as a full bath."},{v:"half",l:"Half bath"}],
  kitchenWork:[{v:"cab",l:"Cabinets"},{v:"ctr",l:"Countertops"},{v:"flr",l:"Flooring"},{v:"app",l:"Appliances"},{v:"sink",l:"Sink and faucet"},{v:"lite",l:"Lighting"},{v:"lay",l:"Layout or walls"}],
  bathWork:[{v:"tub",l:"Tub or shower"},{v:"van",l:"Vanity and sink"},{v:"toi",l:"Toilet"},{v:"tile",l:"Tile"},{v:"flr",l:"Flooring"},{v:"fix",l:"Fixtures"},{v:"lay",l:"Layout or walls"}],
  roofMat:[{v:"asph",l:"Asphalt or composition shingle"},{v:"tile",l:"Tile (clay, ceramic or concrete)"},{v:"metal",l:"Metal"},{v:"slate",l:"Slate"},{v:"shake",l:"Wood shake"},{v:"solar",l:"Solar shingles"},{v:"flat",l:"Flat (tar and gravel, or rubber membrane)"},{v:"other",l:"Other"}],
@@ -172,7 +172,7 @@ const BUY_SECTIONS=[
   ["walls","Walls and ceilings","Water stains, cracks, bubbling paint and a musty smell.",1,"Where has the house leaked, and what repairs followed?"],
   ["floor","Flooring","Damaged boards, soft spots and trip hazards.",0,""],
   ["stairs","Stairs and handrails","A handrail on any stairs with several steps, and solid steps.",1,""],
-  ["detect","Smoke and carbon monoxide alarms","One in each bedroom and on each level, and they work.",1,""],
+  ["detect","Smoke and carbon monoxide alarms","Smoke alarms in each bedroom, outside sleeping areas and on each level. Carbon monoxide alarms on each level and outside sleeping areas. Test that they work.",1,""],
   ["odor","Smells","Mold, smoke, pets or sewer.",0,"Has the home had mold, smoke or pet damage?"],
   ["doors","Interior doors and windows","They open, close and latch.",0,""]]},
  {id:"kit",t:"Kitchen",items:[
@@ -186,7 +186,7 @@ const BUY_SECTIONS=[
  {id:"low",t:"Basement and attic",items:[
   ["ceil","Ceiling height in finished rooms","Finished rooms with ceilings of 7 feet or higher usually count as regular living space. Lower rooms are listed separately.",0,"How high are the ceilings in the finished basement or attic rooms?"],
   ["moist","Moisture in the basement","Stains, white mineral deposits, a dehumidifier running and a musty smell.",1,"Has the basement ever taken on water?"],
-  ["egress","Basement bedroom windows","A bedroom below ground needs a window big enough to climb out of.",0,""],
+  ["egress","Basement bedroom exits","A bedroom below ground generally needs an emergency exit, such as a large enough window or an outside door.",0,""],
   ["access","How you reach finished rooms","Finished rooms you can only reach through unfinished space are listed separately.",0,""],
   ["permit","Permits for finished space or additions","Ask for the permit and the final inspection.",0,"Did the owner get permits and final inspections for the finished basement, addition or conversion?"],
   ["walkout","Walk-out basement","A walkout basement still counts as basement space, because part of it is below ground.",0,"Does the listing count the walk-out level as main-level space?"],
@@ -247,7 +247,7 @@ function readCfg(agent){
   if(safeUrl(agent.uiLogo))c.logoUrl=safeUrl(agent.uiLogo);
   if(/^data:image\/png;base64,/.test(agent.pdfLogo||""))c.pdfLogo=agent.pdfLogo;
   const th={navy:[176,141,87],forest:[168,140,80],burgundy:[183,142,92],charcoal:[190,154,92]};
-  if(th[agent.theme]){c.theme=agent.theme;c.pdfAccent=th[agent.theme]}
+  if(th[agent.theme]){c.theme=agent.theme;c.pdfAccent=th[agent.theme];[c.pdfDark,c.pdfBar]={navy:[[13,27,46],[39,73,111]],forest:[[16,38,27],[47,107,79]],burgundy:[[46,16,22],[138,52,67]],charcoal:[[18,20,22],[68,80,90]]}[agent.theme]||[]}
   if(/^data:image\/(jpeg|png);base64,/.test(agent.pdfPhoto||""))c.pdfPhoto=agent.pdfPhoto;
   c.demo=/[?&]demo=1(&|$)/.test(location.search);
   const freeze=o=>{Object.values(o).forEach(v=>{if(v&&typeof v==="object")freeze(v)});return Object.freeze(o)};
@@ -436,7 +436,7 @@ function onClick(e){
   const d=b.dataset;
   if(d.rm){
     if(S.ui.rmArm!==d.rm){S.ui.rmArm=d.rm;b.textContent="Tap again to remove";b.classList.add("arm");setTimeout(()=>{if(S.ui.rmArm===d.rm){S.ui.rmArm=null;b.textContent="Remove";b.classList.remove("arm")}},3500);return}
-    S.ui.rmArm=null;const i=d.rm.lastIndexOf(":"),path=d.rm.slice(0,i),idx=+d.rm.slice(i+1);const arr=getP(S,path);if(Array.isArray(arr)){arr.splice(idx,1);save();rerenderKeep(null)}return}
+    S.ui.rmArm=null;const i=d.rm.lastIndexOf(":"),path=d.rm.slice(0,i),idx=+d.rm.slice(i+1);const arr=getP(S,path);if(Array.isArray(arr)){const gone=arr.splice(idx,1)[0],P=S.seller.prop;if(path==="seller.baths"&&gone){const k={full:"fullBaths",threeq:"threeQBaths",half:"halfBaths"}[gone.type];if(k&&parseInt(P[k],10))P[k]=String(arr.filter(x=>x.type===gone.type).length)}if(path==="seller.kitchens"&&parseInt(P.kitchens,10))P.kitchens=arr.length?String(arr.length):"";save();rerenderKeep(null)}return}
   if(d.add){const path=d.add,arr=getP(S,path);if(Array.isArray(arr)){arr.push(newItemFor(path));save();rerenderKeep(null);const cards=$$('[data-card^="'+path+'."]'),last=cards[cards.length-1];if(last){const f=last.querySelector("input:not([type=checkbox]):not([type=radio]),select,textarea");if(f)f.focus()}}return}
   if(d.go){show(d.go);return}
   if(d.act&&ACTIONS[d.act])ACTIONS[d.act](b,d)
@@ -457,7 +457,7 @@ function lowAreasHtml(){
   const rows=sv.lowAreas,c=lowCalc();
   const cards=rows.map((r,i)=>{const b="seller.lowAreas."+i,a=Math.round((+r.len||0)*(+r.wid||0));
     return rowCard(r.where||("Low-ceiling area "+(i+1)),i,"seller.lowAreas",grid(fld(b+".where","Where is it",{opt:1,max:40,ph:"Bedroom under the stairs"}),fld(b+".h","Ceiling height there",{t:"sel",opts:"lowH",opt:1,rr:1}))+grid(fld(b+".len","Length",{t:"num",unit:"ft",opt:1,rr:1}),fld(b+".wid","Width",{t:"num",unit:"ft",opt:1,rr:1}))+'<p class="why"><strong>'+(a?a.toLocaleString()+" sq ft":"Enter the length and width to see the square feet")+'</strong></p>')}).join("");
-  return callout("Finished space needs a 7 ft ceiling to count as regular living area. Space from 5 ft to under 7 ft is reported on its own line as nonstandard, and space under 5 ft is not counted. Measure each low area, and add one row for each.")+cards+
+  return callout("Flat ceilings generally need to be 7 ft to count as standard finished space. In a sloped-ceiling room, space down to 5 ft can count if at least half of the room’s finished area is 7 ft or higher. Space under 5 ft is not counted. Add a row only for low areas that do not meet this test.")+cards+
    '<button type="button" class="btn sec add" data-add="seller.lowAreas">'+(rows.length?"Add another low-ceiling area":"Add a low-ceiling area")+'</button>'+
    (c.n?'<p class="why" id="lowTot"><strong>Low-ceiling space, 5 ft to under 7 ft: '+c.ns.toLocaleString()+' sq ft</strong>'+(c.un?'<br>Under 5 ft, not counted: '+c.un.toLocaleString()+' sq ft':'')+'<br>The packet reports this total as finished below grade, nonstandard.</p>':'')
 }
@@ -573,7 +573,7 @@ function syncBaths(){
   const bs=S.seller.baths;
   ["full","threeq","half"].forEach(ty=>{
     let mine=bs.filter(b=>b.type===ty);
-    while(mine.length<want[ty]){const n=bs.length+1;bs.push({id:uid(),auto:true,type:ty,upd:{},name:ty==="half"?"Half bath":ty==="threeq"?"Three-quarter bath":(n===1?"Primary bathroom":"Bathroom "+n)});mine=bs.filter(b=>b.type===ty)}
+    while(mine.length<want[ty]){let n=bs.length+1;while(bs.some(b=>b.name==="Bathroom "+n))n++;bs.push({id:uid(),auto:true,type:ty,upd:{},name:ty==="half"?"Half bath":ty==="threeq"?"Three-quarter bath":(n===1?"Primary bathroom":"Bathroom "+n)});mine=bs.filter(b=>b.type===ty)}
     while(mine.length>want[ty]){const i=mine.slice().reverse().find(b=>b.auto&&!bathTouched(b));if(!i)break;bs.splice(bs.indexOf(i),1);mine=bs.filter(b=>b.type===ty)}
   });
   save()
@@ -590,6 +590,7 @@ function syncKitchens(){
 function segBar(){return '<div class="segs" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent()+'" aria-label="Progress">'+QUICK.map(s=>{const f=stepFrac(s.id);return '<i class="'+(f>=.99?"full":f>0?"part":"")+(S.seller.step===s.id?" here":"")+'"></i>'}).join("")+'</div>'}
 function nextOf(){const steps=stepsFor(),i=steps.findIndex(s=>s.id===S.seller.step);return steps[i+1]||null}
 function nextLabel(){const n=nextOf();if(!n)return "";const cur=stepById(S.seller.step);if(n.id==="review")return cur.det?"Back to my results":"See my results";return "Save and continue"}
+function showCurPill(){const c=document.querySelector("#apt-root .steplist .cur"),l=c&&c.closest(".steplist");if(l)l.scrollLeft+=c.getBoundingClientRect().left-l.getBoundingClientRect().left-40}
 function renderSeller(keep){
   const sv=S.seller;if(!stepsFor().find(s=>s.id===sv.step))sv.step=stepsFor()[0].id;
   const steps=stepsFor(),i=steps.findIndex(s=>s.id===sv.step),st=steps[i];
@@ -602,6 +603,7 @@ function renderSeller(keep){
   const bar=last?'<div class="bar-act"><button type="button" class="btn sec" data-act="back">Back</button><span id="saveNote" class="sv">Saved on this device</span></div>':
    '<div class="bar-act"><button type="button" class="btn sec" data-act="back"'+(i===0?" disabled":"")+'>Back</button><button type="button" class="btn pri" data-act="next">'+nextLabel()+'</button></div><div class="skiprow"><button type="button" class="lnk" data-act="skip">Skip this step</button><span class="sv" id="saveNote">Saved on this device</span></div>';
   $("#v-seller").innerHTML='<div class="wiz'+(last?" is-results":"")+'">'+plan+'<div class="wz-main"><div class="stepbody">'+head+body+'</div>'+bar+'</div></div>';
+  showCurPill();
   if(!keep){const h=$("#stepH")||$("#resH");if(h)h.focus({preventScroll:true});window.scrollTo(0,rootTop())}
   hookDynamic()
 }
@@ -632,16 +634,16 @@ const STEP_FN={
     fld("seller.prop.addr","Street address",{am:"street-address",ek:"next",max:100})+
     grid3(fld("seller.prop.city","City",{am:"address-level2",max:60}),fld("seller.prop.state","State",{am:"address-level1",pick:"state",nosure:false}),fld("seller.prop.zip","ZIP code",{t:"num",kind:"zip",am:"postal-code",im:"numeric"})))+
    block("About the home",
-    fld("seller.prop.type","Type of home",{t:"seg",opts:"propType",rr:1,unsure:1}).replace('class="seg"','class="seg wrap"')+
+    fld("seller.prop.type","Type of home",{t:"seg",opts:"propType",rr:1,unsure:1})+
     grid4(fld("seller.prop.year","Year built",{t:"num",pick:"year",dk:1}),
          fld("seller.prop.beds","Bedrooms",{t:"num",pick:"0-12",dk:1}),
-         fld("seller.prop.fullBaths","Full baths",{t:"num",pick:"0-10",why:"Tub or shower, sink and toilet."}),
+         fld("seller.prop.fullBaths","Full baths",{t:"num",pick:"0-10",why:full?"Tub, sink and toilet. Count shower-only baths under three-quarter baths.":"Tub or shower, sink and toilet."}),
          fld("seller.prop.halfBaths","Half baths",{t:"num",pick:"0-10",why:"Sink and toilet only."}))+
     fld("seller.prop.occupancy","Who lives in the home now",{t:"seg",opts:"occupancy"})+
     fld("seller.prop.reason","What you plan to do with the home",{t:"seg",opts:"reason",opt:1}));
   if(full){
     h+=block("More about the home",
-      grid(fld("seller.prop.threeQBaths","Three-quarter baths",{t:"num",pick:"0-10",opt:1,why:"A three-quarter bath has a shower, a sink and a toilet, and no tub."}),
+      grid(fld("seller.prop.threeQBaths","Three-quarter baths",{t:"num",pick:"0-10",opt:1,why:"A shower, sink and toilet, with no tub. The new appraisal report counts this as a full bath. Do not count it twice."}),
            fld("seller.prop.levels","Number of levels",{t:"sel",opts:"levels",opt:1}),fld("seller.prop.lot","Lot size",{ph:"Acres or square feet",opt:1,dk:1,max:30}))+
       ((+P.year>=nowYear()-1)?fld("seller.prop.newBuild","Was the home built within the last year and never lived in?",{t:"ynu",why:"A brand-new home counts as fully updated."}):"")+
       fld("seller.prop.hoaAny","Is there an HOA?",{t:"ynu",rr:1})+
@@ -675,7 +677,7 @@ const STEP_FN={
      fld("seller.sqft.walkout","Are any finished rooms below ground, including a walkout level?",{t:"ynu"})+
      ((S.seller.sqft.walkout==="y"||+S.seller.sqft.bg_fin>0)?fld("seller.ceil.low","Lowest ceiling point in the finished basement",{t:"sel",opts:"lowCeil",opt:1,rr:1,why:"Finished rooms with 7 ft ceilings count as regular living area. Lower space is reported separately."})+lowAreasHtml():"")+
      (full?grid(fld("seller.ceil.main","Ceiling height, main level",{opt:1,ph:"8 ft",dk:1,max:20}),fld("seller.ceil.upper","Ceiling height, upper level",{opt:1,ph:"8 ft",dk:1,max:20}),fld("seller.ceil.lower","Ceiling height, lower level",{opt:1,ph:"7 ft 2 in",dk:1,max:20}),fld("seller.sqft.bgBeds","Bedrooms below ground",{t:"num",opt:1}))+
-      fld("seller.sqft.egress","Do those bedrooms have a window big enough to climb out of?",{t:"seg",opts:"yn",unsure:1,opt:1,why:"A bedroom below ground needs a way out in an emergency."}):"")+
+      fld("seller.sqft.egress","Do those bedrooms have an emergency exit, such as a window big enough to climb out of or an outside door?",{t:"seg",opts:"yn",unsure:1,opt:1,why:"A bedroom below ground needs a way out in an emergency."}):"")+
      fld("seller.sqft.permits","Did you get permits for finished space or additions?",{t:"ynu",why:"A permit shows the city approved the work. The appraiser may ask for the number."})+
      (full&&S.seller.sqft.permits==="y"?fld("seller.sqft.permitNo","Permit number",{opt:1,max:40}):""))
  },
@@ -799,6 +801,7 @@ async function addUploads(input){
     if(!pdf&&!/^image\/(jpeg|png)$/.test(f.type)){problem="Use a PDF, JPG or PNG file.";continue}
     try{
       const data=pdf?await dataOf(f):await shrinkImage(f);
+      if(pdf&&!(data&&data.startsWith("JVBER"))){problem=f.name+" is not a readable PDF.";continue}
       if(UPLOADS.reduce((n,u)=>n+u.data.length,data.length)>UP_CHARS){problem=f.name+" is too large. All documents together can be about 2.5 MB.";continue}
       UPLOADS.push({name:f.name.replace(/\.[^.]+$/,"").slice(0,60),file:f.name.slice(0,80),data})
     }catch(e){problem=f.name+" could not be read."}
@@ -906,7 +909,7 @@ function reviewBody(){
   h+='<section class="blk" aria-labelledby="dcH"><h3 id="dcH">Everything you are getting</h3><p class="lab sm">Two documents</p><ul class="docs">'+
    docRow("Appraiser packet","Your answers, your updates and repairs with proof, and a list of papers. It states facts and offers no opinion of value.",oBtn("packet","Preview","preview")+oBtn("packet","Download PDF","pdf")+oBtn("packet","Print","print"))+
    docRow("Prep sheet for you and your agent","What to fix first, papers to find, visit day, and notes for the seller disclosure talk. It is not the legal disclosure form, and it does not go to the appraiser.",oBtn("review","Download PDF","pdf")+oBtn("review","Preview","preview")+oBtn("review","Print","print"))+
-   '</ul><p class="why">'+(leadTo()?'<button type="button" class="lnk" data-act="emailAgent">Email my agent a short note</button> (counts only, no details). ':'')+'Send a copy of the packet to your lender when the appraisal is ordered.</p></section>';
+   '</ul><p class="why">'+(leadTo()?'<button type="button" class="lnk" data-act="emailAgent">Email my agent a short note</button> (your name, home address and counts). ':'')+'Send a copy of the packet to your lender when the appraisal is ordered.</p></section>';
   if(g.length)h+='<section class="blk"><h3>A few things you can still add</h3><ul class="plain golist">'+g.map(x=>'<li><button type="button" class="lnk" data-act="step" data-step="'+x.s+'">'+esc(x.t)+'</button></li>').join("")+'</ul></section>';
   h+='<section class="blk" aria-labelledby="mdH"><h3 id="mdH">Add more detail</h3><p class="why">'+(det?"These extra rooms are open now. Each one makes the packet stronger.":"The packet gets stronger with the roof and systems, the lot, extras like a guest unit, and your papers. Each one is optional, and it opens four more rooms on your plan.")+'</p>'+
    (det?'<ul class="plain golist">'+DETAIL.map(s=>'<li><button type="button" class="lnk" data-act="step" data-step="'+s.id+'">'+esc(s.t)+'</button> <span class="small">'+(stepFrac(s.id)>=.99?"finished":stepFrac(s.id)>0?"started":"not started")+'</span></li>').join("")+'</ul>':'<div class="rowbtn"><button type="button" class="btn sec" data-act="addDetail">Add more detail</button></div>')+'</section>';
@@ -941,9 +944,11 @@ function garageRows(sv){
   add("Parking details",pk.detail);return R
 }
 function canShareFiles(){try{if(!navigator.canShare||!navigator.share||typeof File==="undefined")return false;return navigator.canShare({files:[new File([new Blob(["x"])],"a.pdf",{type:"application/pdf"})]})}catch(e){return false}}
-ACTIONS.clear=(b)=>{if(b.dataset.arm){S.seller=newSeller();save();delete b.dataset.arm;renderSeller();toast("Your answers are cleared");return}b.dataset.arm="1";b.textContent="Tap again to clear everything";setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent="Clear my answers"}},4000)};
+ACTIONS.clear=(b)=>{if(b.dataset.arm){S.seller=newSeller();resetSend();save();delete b.dataset.arm;renderSeller();toast("Your answers are cleared");return}b.dataset.arm="1";b.textContent="Tap again to clear everything";setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent="Clear my answers"}},4000)};
 ACTIONS.saveFile=()=>{const blob=new Blob([JSON.stringify({apt:2,seller:S.seller,buyer:S.buyer,saved:new Date().toISOString()})],{type:"application/json"});dlBlob(blob,"Appraisal-Prep-saved-"+isoDate()+".json");toast("Saved a copy to your device")};
-function onFile(e){const el=e.target;if(el.dataset.actFile!=="load"||!el.files[0])return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(o.apt!==2||!o.seller)throw 0;S.seller=o.seller;if(o.buyer)S.buyer=o.buyer;store.set("apt:seller2",S.seller);store.set("apt:buyer2",S.buyer);loadState();renderSeller();toast("Loaded your saved answers")}catch(x){toast("That file is not a saved copy from this tool.")}};r.readAsText(el.files[0])}
+function resetSend(){UPLOADS.length=0;S.ui.mp=null;S.ui.fin={}}
+ACTIONS.mpAgain=()=>{S.ui.mp=null;renderSeller(true)};
+function onFile(e){const el=e.target;if(el.dataset.actFile!=="load"||!el.files[0])return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(o.apt!==2||!o.seller)throw 0;S.seller=o.seller;resetSend();if(o.buyer)S.buyer=o.buyer;store.set("apt:seller2",S.seller);store.set("apt:buyer2",S.buyer);loadState();renderSeller();toast("Loaded your saved answers")}catch(x){toast("That file is not a saved copy from this tool.")}};r.readAsText(el.files[0])}
 function dlBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),6000)}
 function mailAgent(attached){const sv=S.seller;openMail(leadTo(),"Appraisal prep for "+(sv.prop.addr||"my home"),["Hi "+agentName()+",","","I went through the appraisal prep tool for "+(sv.prop.addr||"my home")+".","Kitchens: "+sv.kitchens.length+", bathrooms: "+sv.baths.length+", problems listed: "+probCount()+", projects listed: "+sv.work.length+".","",attached?"I downloaded the packet and will attach it to this email.":"I can send you the packet if you want it.",(sv.meta.cname||"")].join("\n"))}
 ACTIONS.emailAgent=()=>mailAgent(false);
@@ -971,6 +976,7 @@ function renderBuyer(keep){
   const showPlan=h&&v==="check";
   $("#v-buyer").innerHTML=(showPlan?'<div class="wiz buyer"><aside class="wz-plan" aria-label="Rooms to check"><div class="plan-hd"><span class="ptitle">Rooms to check</span><span class="pc"><b id="bpct">'+Math.round(100*homeStats(h).rated/BUY_ITEMS.length)+'%</b></span></div>'+planHTML("buyer")+'</aside><div class="wz-main">':'')+
    '<div class="stepbody'+(showPlan?'':' solo')+'">'+body+'</div>'+(showPlan?'</div></div>':'');
+  showCurPill();
   if(!keep){const e=$("#bH");if(e)e.focus({preventScroll:true});window.scrollTo(0,rootTop())}
   if(showPlan)paintPlan()
 }
@@ -1030,9 +1036,9 @@ function buyerSum(h){
    block("Problems to raise with the seller",li(st.rl),"The appraiser records known problems and says whether each one affects the home’s safety or soundness. Your lender decides what must be fixed, based on the loan and what the appraiser finds.")+
    block("Needs a closer look",li(st.wl))+
    block("Could not tell",li(st.ul),"Ask the listing agent about these, or have them checked at the inspection.")+
-   '<p class="why">'+BUYER_FOOT+'</p>'+
    block("Questions for the seller",'<ul class="plain">'+qs.map(q=>'<li>'+esc(q)+'</li>').join("")+'</ul>')+
-   '<div class="rowbtn"><button type="button" class="btn pri" data-act="out" data-doc="buyer" data-how="pdf">Download my summary</button><button type="button" class="btn sec" data-act="out" data-doc="buyer" data-how="print">Print</button>'+(leadTo()?'<button type="button" class="btn sec" data-act="emailBuyer">Email my agent</button>':'')+'<button type="button" class="btn sec" data-act="bCheck">Back to the checklist</button></div>'
+   '<p class="why">'+BUYER_FOOT+'</p>'+
+   '<div class="rowbtn"><button type="button" class="btn pri" data-act="out" data-doc="buyer" data-how="pdf">Download my summary</button><button type="button" class="btn sec" data-act="out" data-doc="buyer" data-how="print">Print</button>'+(leadTo()?'<button type="button" class="btn sec" data-act="emailBuyer">Email my agent</button>':'')+'<button type="button" class="btn sec" data-act="bCheck">Back to the checklist</button><button type="button" class="btn sec" data-act="bList">All homes</button></div>'
 }
 ACTIONS.emailBuyer=()=>{const h=curHome();if(!h)return;const st=homeStats(h);openMail(leadTo(),"Home walk-through: "+h.addr,["Hi "+agentName()+",","","My notes on "+h.addr+": "+st.good+" look fine, "+st.watch+" need a closer look, "+st.repair+" problems seen, "+st.unsure+" I could not tell, "+st.none+" not checked.","","I can send you the summary if you want it."].join("\n"))};
 function buyerCmp(){
@@ -1121,7 +1127,7 @@ function packetModel(){
   const si=sv.site,nonres=sv.nonres==="y"?"Part of the home is used for a business with visitors or staff":(sv.nonres==="n"?"None":"");
   if([P.lot,si.water,si.sewer,si.road,si.flood,si.broadband,nonres].some(x=>has(x)&&x!=="")||chipsText("nearby",si.nearby)||chipsText("views",si.views)){
     bar("Site");
-    fg([["Total Site Size",dash(P.lot)],["Primary Access",L("road",si.road)],["Broadband Internet Available",L("broadband",si.broadband)],["Hazard Zone",si.flood==="y"?"Flood zone reported":(si.flood==="n"?"No hazard zone noted":(si.flood==="?"?"Not sure":""))],["Non-Residential Use",nonres]]);
+    fg([["Total Site Size",dash(P.lot)],["Primary Access",L("road",si.road)],["Broadband Internet Available",L("broadband",si.broadband)],["Hazard Zone",si.flood==="y"?"Flood zone reported":(si.flood==="n"?"No flood zone reported":(si.flood==="?"?"Not sure":""))],["Non-Residential Use",nonres]]);
     fg([["Sanitary Sewer",L("sewer",si.sewer)],["Water",L("water",si.water)]]);
     fg([["Site Influence (next to the property)",chipsText("nearby",si.nearby)],["View",chipsText("views",si.views)]],1)
   }
@@ -1150,9 +1156,9 @@ function packetModel(){
   /* Unit Interior */
   bar("Unit Interior");
   sbar("Area Breakdown");
-  fg([["Finished Above Grade",has(sq.ag_fin)?sf(sq.ag_fin)+" Sq. Ft.":""],["Levels in Unit",L("levels",P.levels)],["Unfinished Above Grade",has(sq.ag_unf)?sf(sq.ag_unf)+" Sq. Ft.":""],["Total Bedrooms",dash(P.beds)],["Finished Below Grade",has(sq.bg_fin)?sf(sq.bg_fin)+" Sq. Ft.":""],["Total Bathrooms - Full",dash(P.fullBaths)],["Unfinished Below Grade",has(sq.bg_unf)?sf(sq.bg_unf)+" Sq. Ft.":""],["Total Bathrooms - Half",dash(P.halfBaths)],["Area Data Source",[L("areaSource",sq.source),sq.measuredBy].filter(Boolean).join(": ")],["Total Bathrooms - Three-Quarter",dash(P.threeQBaths)],["Finished Above Grade, Not Regular Living Area",has(sq.ns_ag)?sf(sq.ns_ag)+" Sq. Ft.":""],["Ceiling Height (main / upper / lower)",[sv.ceil.main,sv.ceil.upper,sv.ceil.lower].map(x=>has(x)?val(x):"-").join(" / ").replace(/^- \/ - \/ -$/,"")],["Finished Below Grade, Not Regular Living Area",(lowCalc().ns?sf(lowCalc().ns)+" Sq. Ft.":(has(sq.ns_bg)?sf(sq.ns_bg)+" Sq. Ft.":""))]]);
+  fg([["Finished Above Grade",has(sq.ag_fin)?sf(sq.ag_fin)+" Sq. Ft.":""],["Levels in Unit",L("levels",P.levels)],["Unfinished Above Grade",has(sq.ag_unf)?sf(sq.ag_unf)+" Sq. Ft.":""],["Total Bedrooms",dash(P.beds)],["Finished Below Grade",has(sq.bg_fin)?sf(sq.bg_fin)+" Sq. Ft.":""],[+P.threeQBaths>0?"Total Bathrooms - Full (with tub)":"Total Bathrooms - Full",dash(P.fullBaths)],["Unfinished Below Grade",has(sq.bg_unf)?sf(sq.bg_unf)+" Sq. Ft.":""],["Total Bathrooms - Half",dash(P.halfBaths)],["Area Data Source",[L("areaSource",sq.source),sq.measuredBy].filter(Boolean).join(": ")],["Total Bathrooms - Three-Quarter",dash(P.threeQBaths)],["Finished Above Grade, Not Regular Living Area",has(sq.ns_ag)?sf(sq.ns_ag)+" Sq. Ft.":""],["Ceiling Height (main / upper / lower)",[sv.ceil.main,sv.ceil.upper,sv.ceil.lower].map(x=>has(x)?val(x):"-").join(" / ").replace(/^- \/ - \/ -$/,"")],["Finished Below Grade, Not Regular Living Area",(lowCalc().ns?sf(lowCalc().ns)+" Sq. Ft.":(has(sq.ns_bg)?sf(sq.ns_bg)+" Sq. Ft.":""))]]);
   {const nr=chipsText("nsReasons",sq.nsReasons)+(sq.nsNote?(chipsText("nsReasons",sq.nsReasons)?"; ":"")+sq.nsNote:"");
-   fg([["Lowest Ceiling Point, Finished Basement",L("lowCeil",sv.ceil.low)],["Finished Below Grade (Nonstandard), Measured",lowCalc().ns?sf(lowCalc().ns)+" Sq. Ft. in "+lowCalc().n+" area(s)":""],["Under 5 ft, Not Counted",lowCalc().un?sf(lowCalc().un)+" Sq. Ft.":""],["Why Some Space Does Not Count",nr],["Walk Out (finished space below ground)",yn(sq.walkout)],["Bedrooms Below Grade",dash(sq.bgBeds)],["Basement Bedroom Windows Big Enough to Exit",yn(sq.egress)],["Permits for Finished Space or Additions",has(sq.permits)?yn(sq.permits)+(sh.permits&&sq.permitNo?", number "+sq.permitNo:""):""]])}
+   fg([["Lowest Ceiling Point, Finished Basement",L("lowCeil",sv.ceil.low)],["Finished Below Grade (Nonstandard), Measured",lowCalc().ns?sf(lowCalc().ns)+" Sq. Ft. in "+lowCalc().n+" area(s)":""],["Under 5 ft, Not Counted",lowCalc().un?sf(lowCalc().un)+" Sq. Ft.":""],["Why Some Space Does Not Count",nr],["Walk Out (finished space below ground)",yn(sq.walkout)],["Bedrooms Below Grade",dash(sq.bgBeds)],["Basement Bedrooms Have an Emergency Exit",yn(sq.egress)],["Permits for Finished Space or Additions",has(sq.permits)?yn(sq.permits)+(sh.permits&&sq.permitNo?", number "+sq.permitNo:""):""]])}
   const room=(r,k)=>[r.name||"",LF("updateStatus",r.status),LF("timeFrame",r.when)?LF("timeFrame",r.when):"",LF("condition",r.cond),chipsText(k,r.upd),(()=>{const c=ix.ref(r.name+" update",r.proof);return c?c+(proofText(r.proof)?" ("+proofText(r.proof)+")":""):""})()];
   const rr=sv.kitchens.map(r=>room(r,"kitchenWork")).concat(sv.baths.map(r=>room(r,"bathWork")));
   sbar("Kitchen and Bathroom Details");
@@ -1360,7 +1366,7 @@ function pdfFromModel(m){
   if(!m.fin)try{d.addFileToVFS("LRGMontR.ttf",LRGF.r);d.addFont("LRGMontR.ttf","LRGMont","normal");d.addFileToVFS("LRGMontB.ttf",LRGF.b);d.addFont("LRGMontB.ttf","LRGMont","bold");d.addFileToVFS("LRGDisp.ttf",LRGF.d);d.addFont("LRGDisp.ttf","LRGDisp","normal");BF="LRGMont";DF="LRGDisp";DS="normal";IT="normal"}catch(e){}
   if(m.fin)try{d.addFileToVFS("SumSans.ttf",SUMF.ss);d.addFont("SumSans.ttf","SumSans","normal");d.addFileToVFS("SumSansB.ttf",SUMF.sb);d.addFont("SumSansB.ttf","SumSans","bold");d.addFileToVFS("SumSerif.ttf",SUMF.sr);d.addFont("SumSerif.ttf","SumSerif","normal");BF="SumSans";DF="SumSerif";DS="normal";IT="normal"}catch(e){}
   const W=land?792:612,H=land?612:792,M=44,CW=W-2*M,BOT=H-100-(m.disc?76:0);
-  const BR=m.brand||(m.fin?SUMMIT_BRAND:{acc:CFG.pdfAccent||[189,154,104],logo:CFG.pdfLogo||""});
+  const BR=m.brand||(m.fin?SUMMIT_BRAND:{acc:CFG.pdfAccent||[189,154,104],logo:CFG.pdfLogo||"",bar:CFG.pdfBar});
   const BN=m.fin?"Summit Home Loans":(CFG.brokerage||CFG.agentName||"");
   const C={ink:[30,43,48],mid:[82,82,82],line:[211,224,224],acc:BR.acc,shade:[242,245,245],bar:BR.bar||[42,75,85],rowg:[230,237,237]};
   if(m.fin){C.ink=[19,48,75];C.mid=[27,39,51];C.line=[226,220,210];C.shade=[232,238,243];C.bar=[19,48,75];C.rowg=[220,234,248]}
@@ -1371,18 +1377,19 @@ function pdfFromModel(m){
       if(f1){let okl=true;try{d.addImage(SUMLOGO,"PNG",M-4,20,126,72)}catch(e){okl=false}if(!okl){d.setFont(DF,DS);d.setFontSize(22);d.setTextColor(19,48,75);d.text("Summit Home Loans",M,56)}d.setFont(BF,"bold");d.setFontSize(8.5);d.setTextColor(91,103,112);d.text(cl(m.headR||"").toUpperCase(),W-M,58,{align:"right",charSpace:.9});d.setDrawColor(226,220,210);d.setLineWidth(.8);d.line(M,100,W-M,100);return 122}
       d.setFont(DF,DS);d.setFontSize(12);d.setTextColor(19,48,75);d.text("Summit Home Loans",M,30);d.setFont(BF,"bold");d.setFontSize(8);d.setTextColor(91,103,112);d.text(cl(m.headR||"").toUpperCase(),W-M,30,{align:"right",charSpace:.7});d.setDrawColor(226,220,210);d.setLineWidth(.8);d.line(M,38,W-M,38);return 56}
     const f=d.getNumberOfPages()===1;let lg=!!BR.logo,yy;const same=!!BN&&cl(m.headL).toLowerCase()===BN.toLowerCase();
-    d.setFillColor(4,7,9);
+    d.setFillColor(...((!m.fin&&CFG.pdfDark)||[4,7,9]));
     if(f){d.rect(0,0,W,82,"F");d.setFillColor(...C.acc);d.rect(0,82,W,2.5,"F");
       let off=0;if(CFG.pdfPhoto){try{d.addImage(CFG.pdfPhoto,/^data:image\/png/.test(CFG.pdfPhoto)?"PNG":"JPEG",M,15,52,52);off=62}catch(e){}}
-      if(lg){try{d.addImage(BR.logo,"PNG",M+off,15,78,52)}catch(e){lg=false}}
+      let lgW=78;
+      if(lg){try{const p=d.getImageProperties(BR.logo),k=Math.min(150/p.width,52/p.height);lgW=p.width*k;d.addImage(BR.logo,"PNG",M+off,15+(52-p.height*k)/2,lgW,p.height*k)}catch(e){lg=false}}
       if(!lg&&BN){const tb=fit(BN.toUpperCase(),DF,DS,12,260-off,8,1);d.setTextColor(255,250,239);d.text(tb,M+off,45,{charSpace:1})}
-      const av=CW-off-(lg?96:(BN?Math.min(280,BN.length*9+20):0));
+      const av=CW-off-(lg?lgW+18:(BN?Math.min(280,BN.length*9+20):0));
       if(same){const t=fit(cl(m.headR||"").toUpperCase(),DF,DS,11.5,av,7.5);d.setTextColor(251,251,251);d.text(t,W-M,45,{align:"right"})}
       else{const t1=fit(cl(m.headL).toUpperCase(),DF,DS,11.5,av,7.5);d.setTextColor(251,251,251);d.text(t1,W-M,38,{align:"right"});const t2=fit(cl(m.headR||""),BF,"normal",8.5,av,7);d.setTextColor(214,218,218);d.text(t2,W-M,54,{align:"right"})}
       yy=100}
     else{d.rect(0,0,W,30,"F");d.setFillColor(...C.acc);d.rect(0,30,W,2,"F");
       const lt=fit((BN||cl(m.headL)).toUpperCase(),DF,DS,10.5,CW*.42,7.5,1);d.setTextColor(255,250,239);d.text(lt,M,19,{charSpace:1});const lw2=d.getTextWidth(lt)+lt.length;
-      const rt=fit(BN?(same?cl(m.headR||""):cl(m.headL)+"  |  "+cl(m.headR||"")):cl(m.headR||""),BF,"normal",8,CW-lw2-16,6.5);d.setTextColor(214,218,218);d.text(rt,W-M,19,{align:"right"});
+      const rt=fit(BN?(same?cl(m.headR||""):cl(m.headL).split(" | ")[0]+"  |  "+cl(m.headR||"")):cl(m.headR||""),BF,"normal",8,CW-lw2-16,6.5);d.setTextColor(214,218,218);d.text(rt,W-M,19,{align:"right"});
       yy=48}
     if(m.hdrLine&&f){d.setFont(BF,IT);d.setFontSize(8);setC(C.mid);const hl=d.splitTextToSize(cl(m.hdrLine),CW);d.text(hl,M,yy);yy+=hl.length*10+6}
     return yy}
@@ -1393,7 +1400,7 @@ function pdfFromModel(m){
   m.blocks.forEach(b=>{
     switch(b.t){
      case"line":break;
-     case"bar":{ensure(96);y+=10;d.setFillColor(...C.bar);d.rect(M,y,CW,20,"F");d.setFillColor(...C.acc);d.rect(M,y,4,20,"F");const bt=fit(cl(b.x).toUpperCase(),BF,"bold",8.8,CW-26,6.5,.7);d.setTextColor(255,255,255);d.text(bt,M+13,y+13.5,{charSpace:.7});y+=28;break}
+     case"bar":{ensure(140);y+=10;d.setFillColor(...C.bar);d.rect(M,y,CW,20,"F");d.setFillColor(...C.acc);d.rect(M,y,4,20,"F");const bt=fit(cl(b.x).toUpperCase(),BF,"bold",8.8,CW-26,6.5,.7);d.setTextColor(255,255,255);d.text(bt,M+13,y+13.5,{charSpace:.7});y+=28;break}
      case"sbar":{ensure(96);y+=6;d.setFont(BF,"bold");const st2=fit(cl(b.x).toUpperCase(),BF,"bold",8.8,CW,6.5,.6);setC(C.ink);d.text(st2,M,y+9,{charSpace:.6});y+=13;d.setDrawColor(...C.ink);d.setLineWidth(.7);d.line(M,y,M+CW,y);y+=7;break}
      case"note":{const ls=lines(b.x,CW,8.5,false);for(const l of ls){ensure(12);d.setFont(BF,IT);d.setFontSize(8.5);setC(C.mid);d.text(l,M,y+8.5);y+=12}y+=4;break}
      case"fg":{const cols=b.cols||2,gap=18,cw=(CW-gap*(cols-1))/cols,lw=cols===1?CW*.34:cw*.46;for(let i=0;i<b.x.length;i+=cols){const row=b.x.slice(i,i+cols);const cells=row.map(pr=>({l:d.splitTextToSize(cl(pr[0]),lw-6),v:lines(pr[1],cw-lw,9,false)}));const n=Math.max.apply(null,cells.map(c=>Math.max(c.l.length,c.v.length)));const hh=n*12+5;ensure(hh);cells.forEach((c,j)=>{const x=M+j*(cw+gap);d.setFont(BF,"bold");d.setFontSize(8.5);setC(C.ink);d.text(c.l,x,y+9);d.setFont(BF,"normal");d.setFontSize(9);d.text(c.v,x+lw,y+9)});y+=hh}y+=4;break}
@@ -1401,10 +1408,10 @@ function pdfFromModel(m){
      case"keep":ensure(b.x);break;
      case"pb":page();break;
      case"h1":{if(m.form){d.setFont(DF,DS);d.setFontSize(19);const ls=d.splitTextToSize(cl(b.x).toUpperCase(),CW);ensure(ls.length*24+(b.sub?36:10)+34);setC(C.ink);d.text(ls,M,y+18);y+=ls.length*24+2;if(b.sub){d.setFont(BF,"bold");d.setFontSize(10.5);setC(C.ink);const s2=d.splitTextToSize(cl(b.sub),CW);d.text(s2,M,y+10);y+=s2.length*14+4}y+=6;break}ensure(64);d.setFont(DF,DS);d.setFontSize(m.fin?28:20);setC(C.ink);const ls=d.splitTextToSize(m.fin?cl(b.x):cl(b.x).toUpperCase(),CW);d.text(ls,M,y+(m.fin?22:18));y+=ls.length*25+2;if(b.sub){d.setFont(BF,"normal");d.setFontSize(10);setC(C.mid);const s=d.splitTextToSize(cl(b.sub),CW);d.text(s,M,y+10);y+=s.length*13+6}y+=8;break}
-     case"h2":{ensure(80);y+=12;const h2t=fit(m.fin?cl(b.x):cl(b.x).toUpperCase(),DF,DS,m.fin?16:12.5,CW,8);setC(C.ink);d.text(h2t,M,y);y+=7;d.setDrawColor(...C.acc);d.setLineWidth(1.6);d.line(M,y,M+26,y);y+=13;break}
+     case"h2":{ensure(80);y+=22;const h2t=fit(m.fin?cl(b.x):cl(b.x).toUpperCase(),DF,DS,m.fin?16:12.5,CW,8);setC(C.ink);d.text(h2t,M,y);y+=7;d.setDrawColor(...C.acc);d.setLineWidth(1.6);d.line(M,y,M+26,y);y+=13;break}
      case"h3":{ensure(96);const h3t=fit(cl(b.x),BF,"bold",10,CW,7);setC(C.ink);d.text(h3t,M,y+10);y+=18;break}
      case"p":{const ls=lines(b.x,CW,9.5,false),lh=13.5;for(const l of ls){ensure(lh);d.setFont(BF,"normal");d.setFontSize(9.5);setC(C.mid);d.text(l,M,y+9.5);y+=lh}y+=5;break}
-     case"box":{const ls=lines(b.x,CW-30,9,false),h=ls.length*12.5+18;ensure(h+4);d.setFillColor(...C.shade);d.rect(M,y,CW,h,"F");d.setDrawColor(...C.line);d.setLineWidth(.6);d.rect(M,y,CW,h);d.setFillColor(...(m.fin?C.acc:[0,128,128]));d.rect(M,y,4,h,"F");d.setFont(BF,"normal");d.setFontSize(9);setC(C.ink);d.text(ls,M+14,y+15);y+=h+8;break}
+     case"box":{const ls=lines(b.x,CW-30,9,false),h=ls.length*12.5+18;ensure(h+4);d.setFillColor(...C.shade);d.rect(M,y,CW,h,"F");d.setDrawColor(...C.line);d.setLineWidth(.6);d.rect(M,y,CW,h);d.setFillColor(...(m.fin?C.acc:C.bar));d.rect(M,y,4,h,"F");d.setFont(BF,"normal");d.setFontSize(9);setC(C.ink);d.text(ls,M+14,y+15);y+=h+8;break}
      case"kv":{const cols=b.cols||2,gap=16,cw=(CW-gap*(cols-1))/cols;for(let i=0;i<b.x.length;i+=cols){const row=b.x.slice(i,i+cols);const cells=row.map(pr=>{d.setFont(BF,"normal");d.setFontSize(8);return{l:d.splitTextToSize(cl(pr[0]),cw),v:lines(pr[1]===""||pr[1]==null?"-":pr[1],cw,9.5,true)}});const hh=Math.max.apply(null,cells.map(c=>c.v.length*13+c.l.length*10+7));ensure(hh);cells.forEach((c,j)=>{const x=M+j*(cw+gap);d.setFont(BF,"normal");d.setFontSize(8);setC(C.mid);d.text(c.l,x,y+8);d.setFont(BF,"bold");d.setFontSize(9.5);setC(C.ink);d.text(c.v,x,y+12+c.l.length*10)});y+=hh}y+=4;break}
      case"table":{const pad=5,fs=8.5,lh=11.5,ws=b.cols.map(c=>c.w*CW);
        const hdr=()=>{const hf=(()=>{d.setFont(BF,"bold");let q=8;for(;q>6.4;q-=.2){d.setFontSize(q);if(b.cols.every((c,i)=>cl(c.h).split(/\s+/).every(w=>d.getTextWidth(w)<=ws[i]-pad*2)))break}return q})();const hl=b.cols.map((c,i)=>lines(c.h,ws[i]-pad*2,hf,true));const hh=Math.max.apply(null,hl.map(a=>a.length))*10+10;ensure(hh+14);d.setFillColor(...C.shade);d.rect(M,y,CW,hh,"F");d.setDrawColor(...C.ink);d.setLineWidth(.7);d.line(M,y,M+CW,y);d.line(M,y+hh,M+CW,y+hh);d.setFont(BF,"bold");d.setFontSize(hf);setC(C.ink);let x=M;hl.forEach((a,i)=>{d.text(a,x+pad,y+12);x+=ws[i]});y+=hh};
@@ -1496,8 +1503,8 @@ function finModel(f,lead){
 function mailPacketHtml(){
   if(!packetMailOn())return "";
   const mp=S.ui.mp||(S.ui.mp={}),ag=agentName(),first=lenderPeople()[0];
-  if(mp.sent)return '<div class="callout ok" role="status">'+esc(mp.sent)+'</div>';
-  return '<form id="mpForm" class="mailform" novalidate>'+'<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Website<input type="text" class="apt-hp" tabindex="-1" autocomplete="off"></label></div>'+'<p>'+esc(hasAgent()?ag+" gives it to the appraiser.":"Your agent gives it to the appraiser.")+' Add your name and email. The packet goes to '+esc(hasAgent()?ag:"your agent")+', and you get a copy.</p>'+
+  if(mp.sent)return '<div class="callout ok" role="status">'+esc(mp.sent)+'</div><div class="rowbtn"><button type="button" class="btn sec" data-act="mpAgain">Send an updated packet</button></div>';
+  return '<form id="mpForm" class="mailform" novalidate>'+'<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label>Website<input type="text" class="apt-hp" tabindex="-1" autocomplete="off"></label></div>'+'<p>'+esc(hasAgent()?ag+" gives it to the appraiser.":"Your agent gives it to the appraiser.")+' Add your name and email. The packet goes to '+esc(hasAgent()?ag:"your agent")+', you get a copy, and a copy goes to '+esc(lenderPeople()[0].name+" at "+lenderOf().company)+'. Documents you add go with it.</p>'+
    grid(fld("ui.mp.name","Your name",{am:"name",max:60,ek:"next"}),fld("ui.mp.email","Your email",{t:"email",am:"email"}))+
    '<div class="soft" id="mpErr" role="alert"></div>'+
    '<div class="rowbtn"><button type="submit" class="btn pri" id="mpGo">Send to my agent</button></div>'+
@@ -1517,21 +1524,20 @@ async function submitMp(ev){
 }
 
 /* ================= PRIVACY POLICY ================= */
-const PRIVACY_UPDATED="December 1, 2026";
+const PRIVACY_UPDATED="December 8, 2026";
 function renderPrivacy(){
   const ag=hasAgent()?agentName():"your agent",co=CFG.brokerage||"",ln=lenderOf(),ppl=lenderPeople(),who=joinNames(ppl.map(p=>p.name));
   const contactAg=(CFG.email||CFG.phone)?[CFG.phone?fmtPhone(CFG.phone):"",CFG.email||""].filter(Boolean).join(" or "):"";
   const li=a=>'<ul class="plain">'+a.map(x=>'<li>'+x+'</li>').join("")+'</ul>';
   $("#v-privacy").innerHTML='<div class="stepbody solo prose"><h1 id="pvH" tabindex="-1">Privacy policy</h1><p class="small">Last updated '+PRIVACY_UPDATED+'</p>'+
   '<p>This tool is offered by '+esc(ag)+(co?' of '+esc(co):"")+'. The financing step is offered by '+esc(ln.company)+' (NMLS #'+esc(ln.companyNmls)+'). This page explains what happens to the information you enter.</p>'+
-  '<h2>What stays on your device</h2><p>Your answers to the seller questions and the buyer checklist are saved in your browser on this device, so you can come back to them. We do not receive them. Clearing your browser data, or using Clear my answers, deletes them.</p>'+
+  '<h2>What stays on your device</h2><p>Your answers to the seller questions and the buyer checklist are saved in your browser on this device, so you can come back to them. We do not receive them. Using Clear my answers deletes your seller answers. Removing a home deletes its checklist. Clearing your browser data deletes both.</p>'+
   '<h2>What we receive, and only when you send it</h2>'+li([
-    '<strong>A financing request.</strong> Your first and last name, email, phone, what you are planning, when you are thinking of moving, and a record of when you agreed to be contacted and which wording you agreed to. It goes to '+esc(who)+' at '+esc(ln.company)+'. A PDF copy goes to you and to them.',
-    '<strong>An appraisal packet by email.</strong> Your name, your email address, and the packet, which holds the home details you chose to include. It goes to '+esc(ag)+' and to you. When you press Send, a copy also goes to '+esc(ppl[0].name)+' at '+esc(ln.company)+', who provides this tool. That copy is how '+esc(ln.company)+' can answer questions about it, and it is not a financing request.'])+
+    '<strong>A financing request.</strong> Your first and last name, email, phone, what you are planning, when you are thinking of moving. It goes to '+esc(who)+' at '+esc(ln.company)+'. A PDF copy goes to them, and to you if you gave an email.',
+    '<strong>An appraisal packet by email.</strong> Your name, your email address, the packet, which holds the home details you chose to include, and any documents you added. It goes to '+esc(ag)+' and to you. When you press Send, a copy also goes to '+esc(ppl[0].name)+' at '+esc(ln.company)+', who provides this tool. That copy is how '+esc(ln.company)+' can answer questions about it, and it is not a financing request.'])+
   '<h2>How we use it</h2>'+li([
     'Reply to your request, and contact you by phone, text or email about financing if you asked us to.',
-    'Send you and the people named above your PDF.',
-    'Keep a record that you agreed to be contacted.'])+
+    'Send you and the people named above your PDF.'])+
   '<p>We do not sell your information, and we do not use it for advertising.</p>'+
   '<h2>Who handles it for us</h2><p>Your message passes through a relay service on Cloudflare and goes out through Resend, an email delivery service. They handle it to deliver it. Once '+esc(ln.company)+' has your information, its own privacy notice also applies: [Summit Home Loans privacy notice link].</p>'+
   '<h2>How long we keep it</h2><p>[Summit Home Loans to confirm how long it keeps financing requests.] ['+esc(ag)+' to confirm how long appraisal packet emails are kept.]</p>'+
@@ -1727,7 +1733,7 @@ function renderAgent(keep){
   afDefaults();const a=S.ui.af,L2=afLink();
   const confirms=[];Object.keys(OPTIONS).forEach(k=>OPTIONS[k].forEach(o=>{if(o.confirm)confirms.push([o.l,o.confirm])}));
   $("#v-agent").innerHTML='<div class="stepbody solo"><p class="lab">For agents</p><h2 id="aH" tabindex="-1">Set up your link</h2><p class="why lead">Set your details once, copy your link, and send the same link to every client. This page is for you, and clients do not need it.</p>'+
-   '<div class="datebox"><h3>Dates to know</h3><ul class="plain"><li>November 2, 2026: the new report is required for new submissions. Some lenders have extra time, up to May 19, 2027.</li><li>May 20, 2027: every new report must be the new one.</li><li>Confirm with the lender which version applies to each loan.</li></ul></div>'+
+   '<div class="datebox"><h3>Dates to know</h3><ul class="plain"><li>Fannie Mae and Freddie Mac loans: since November 2, 2026, new appraisals must use the new report. Lenders with an approved exception may use the old one for new submissions through May 19, 2027.</li><li>May 20, 2027: new Fannie Mae and Freddie Mac submissions must use the new report. The old one is fully retired June 28, 2027.</li><li>FHA: the new report is optional for now, with no required date announced. VA and USDA: ask the lender.</li><li>Confirm with the lender which version applies to each loan.</li></ul></div>'+
    block("Your details",grid(fld("ui.af.name","Your name",{am:"name"}),fld("ui.af.brokerage","Brokerage"),fld("ui.af.phone","Phone",{t:"tel"}),fld("ui.af.email","Email",{t:"email"}),fld("ui.af.license","License number",{opt:1}),fld("ui.af.site","Website",{opt:1}),fld("ui.af.photo","Photo address (https)",{opt:1}),fld("ui.af.logo","Logo address (https)",{opt:1}))+
      fld("ui.af.mode","Which tools do you want to show?",{t:"seg",opts:[{v:"both",l:"Selling and buying"},{v:"seller",l:"Selling only"},{v:"buyer",l:"Buying only"}],rr:1})+
      '<label class="chip wide chk"><input type="checkbox" data-p="ui.af.nofin" data-rr="1"'+(a.nofin?" checked":"")+'><span>Hide Financing info</span></label>')+
@@ -1761,7 +1767,7 @@ function mount(){
   host.addEventListener("submit",e=>{if(e.target.id==="finForm")submitFin(e);else if(e.target.id==="mpForm")submitMp(e)});
   host.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#ov").hidden)ACTIONS.ovClose();if(e.key==="Enter"&&e.target.id==="newHome"){e.preventDefault();ACTIONS.addHome()}});
   host.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.sec){S.ui.bOpen[d.dataset.sec]=d.open}},true);
-  window.addEventListener("pageshow",()=>{});
+  window.addEventListener("pagehide",()=>{clearTimeout(saveT);store.set("apt:seller2",S.seller);store.set("apt:buyer2",S.buyer)});
 }
 function loadDemo(){
   try{if(!/[?&]demo=1(&|$)/.test(location.search)||store.get("apt:seller2",null))return;
