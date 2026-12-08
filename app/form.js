@@ -20,6 +20,36 @@
       src.src = url;
     });
   });
+  // Color wheel: the angle picks the hue, the distance from the middle picks how strong it is.
+  document.querySelectorAll(".colors").forEach(function (box) {
+    var wheel = box.querySelector(".wheel"), dot = wheel.querySelector("span"), shade = box.querySelector("input[type=range]"),
+      input = box.querySelector("input[type=color]"), sample = box.querySelector(".sample"), reset = box.querySelector("[data-reset]"), h = 0, s = 0;
+    [wheel, shade.parentNode, sample, reset].forEach(function (e) { e.hidden = false; });
+    function hex(hue, sat, val) {
+      return "#" + [5, 3, 1].map(function (n) { var k = (n + hue / 60) % 6; return Math.round(255 * val * (1 - sat * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, "0"); }).join("");
+    }
+    function paint() {
+      var r = h * Math.PI / 180;
+      dot.style.left = 50 + 50 * s * Math.sin(r) + "%"; dot.style.top = 50 - 50 * s * Math.cos(r) + "%";
+      dot.style.background = sample.style.background = input.value;
+    }
+    function read() {
+      var c = [1, 3, 5].map(function (i) { return parseInt(input.value.slice(i, i + 2), 16) / 255; }), max = Math.max.apply(null, c), d = max - Math.min.apply(null, c);
+      h = !d ? 0 : 60 * (max === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : max === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4);
+      s = max ? d / max : 0; shade.value = Math.round(max * 100); paint();
+    }
+    function pick(e) {
+      var b = wheel.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+      h = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360; s = Math.min(1, Math.hypot(x, y) / (b.width / 2));
+      input.value = hex(h, s, shade.value / 100); paint();
+    }
+    wheel.addEventListener("pointerdown", function (e) { wheel.setPointerCapture(e.pointerId); pick(e); });
+    wheel.addEventListener("pointermove", function (e) { if (wheel.hasPointerCapture(e.pointerId)) pick(e); });
+    shade.addEventListener("input", function () { input.value = hex(h, s, shade.value / 100); paint(); });
+    input.addEventListener("input", read);
+    reset.addEventListener("click", function () { input.value = box.dataset.default; read(); });
+    read();
+  });
   document.querySelectorAll("[data-copy]").forEach(function (b) {
     b.addEventListener("click", function () {
       var t = b.parentNode.querySelector("input,textarea");

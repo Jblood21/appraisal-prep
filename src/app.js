@@ -246,8 +246,8 @@ function readCfg(agent){
   /* An agent's own uploaded logo, from the accounts site. */
   if(safeUrl(agent.uiLogo))c.logoUrl=safeUrl(agent.uiLogo);
   if(/^data:image\/png;base64,/.test(agent.pdfLogo||""))c.pdfLogo=agent.pdfLogo;
-  const th={navy:[176,141,87],forest:[168,140,80],burgundy:[183,142,92],charcoal:[190,154,92]};
-  if(th[agent.theme]){c.theme=agent.theme;c.pdfAccent=th[agent.theme];[c.pdfDark,c.pdfBar]={navy:[[13,27,46],[39,73,111]],forest:[[16,38,27],[47,107,79]],burgundy:[[46,16,22],[138,52,67]],charcoal:[[18,20,22],[68,80,90]]}[agent.theme]||[]}
+  /* The agent's own color. The darker and lighter shades are made from it. */
+  if(/^#[0-9a-f]{6}$/i.test(agent.theme||"")){const base=[1,3,5].map(i=>parseInt(agent.theme.slice(i,i+2),16));c.theme=agent.theme;c.pdfBar=base;c.pdfDark=base.map(x=>Math.round(x*.35))}
   if(/^data:image\/(jpeg|png);base64,/.test(agent.pdfPhoto||""))c.pdfPhoto=agent.pdfPhoto;
   c.demo=/[?&]demo=1(&|$)/.test(location.search);
   const freeze=o=>{Object.values(o).forEach(v=>{if(v&&typeof v==="object")freeze(v)});return Object.freeze(o)};
@@ -1010,7 +1010,7 @@ function buyerCheck(h){
     body='<p class="why" id="rcnt">'+s.items.filter(it=>(h.items[it[0]]||{}).v).length+' of '+s.items.length+' checked. Skip anything you did not look at.</p>'+s.items.map(it=>triRow(b,h,it)).join("")
   }
   const nextName=last?"":roomTitle(BUY_ROOMS[ri+1]);
-  return '<p class="lab" id="btxt">Room '+(ri+1)+' of '+BUY_ROOMS.length+' &middot; '+esc(h.addr||"Home")+'</p><h2 id="bH" tabindex="-1">'+esc(roomTitle(room))+'</h2><span class="sr" id="bsr">'+st.rated+' of '+st.total+' checked</span><div class="soft-track"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(100*st.rated/st.total)+'" aria-label="Checked"><i id="bfill" style="width:'+Math.round(100*st.rated/st.total)+'%"></i></div></div>'+body+
+  return '<p class="lab homelab" id="btxt">Room '+(ri+1)+' of '+BUY_ROOMS.length+' &middot; '+esc(h.addr||"Home")+'</p><h2 id="bH" tabindex="-1">'+esc(roomTitle(room))+'</h2><span class="sr" id="bsr">'+st.rated+' of '+st.total+' checked</span><div class="soft-track"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(100*st.rated/st.total)+'" aria-label="Checked"><i id="bfill" style="width:'+Math.round(100*st.rated/st.total)+'%"></i></div></div>'+body+
    '<div class="bar-act"><button type="button" class="btn sec" data-act="bPrev">'+(ri===0?"All homes":"Back")+'</button>'+(last?'<button type="button" class="btn pri" data-act="bSum">See my summary</button>':'<button type="button" class="btn pri" data-act="bNext">Next: '+esc(nextName)+'</button>')+'</div><div class="skiprow"><button type="button" class="lnk" data-act="bSum">Skip to my summary</button><span class="sv" id="saveNote">Saved on this device</span></div>'
 }
 function triRow(b,h,it){
@@ -1758,8 +1758,14 @@ function hostEl(){
   if(!host){host=document.createElement("div");host.id="apt-root";if(SCRIPT_EL&&SCRIPT_EL.parentNode&&SCRIPT_EL.parentNode!==document.head)SCRIPT_EL.parentNode.insertBefore(host,SCRIPT_EL.nextSibling);else document.body.appendChild(host)}
   host.classList.add("lrg-appraisal");return host;
 }
+function applyColor(host,hex){
+  const base=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),mix=(to,n)=>"rgb("+base.map(x=>Math.round(x+(to-x)*n)).join(",")+")";
+  host.dataset.theme="custom";
+  const v={dark:mix(0,.65),foot:mix(0,.55),top:hex,accent:hex,"accent-hover":mix(0,.22),focus:mix(0,.22),surface:mix(255,.95),line:mix(255,.82),"accent-on-dark":"#D9BC85"};
+  Object.keys(v).forEach(k=>host.style.setProperty("--lrg-"+k,v[k]));
+}
 function mount(){
-  const host=hostEl();ROOT=host;if(CFG.theme)host.dataset.theme=CFG.theme;
+  const host=hostEl();ROOT=host;if(CFG.theme)applyColor(host,CFG.theme);
   host.innerHTML='<a class="sr skip" href="#aptMain">Skip to content</a>'+(CFG.showDraftNotice&&!CFG.complianceCleared?'<div class="draftbar" role="note"><div class="wrap">Draft for review: not for client use until compliance review is complete</div></div>':"")+'<header class="top"><div class="wrap" id="hdr"></div></header><main id="aptMain" class="wrap"><section class="view" id="v-home"></section><section class="view" id="v-seller" hidden></section><section class="view" id="v-buyer" hidden></section><section class="view" id="v-fin" hidden></section><section class="view" id="v-agent" hidden></section><section class="view" id="v-privacy" hidden></section></main><footer class="foot"><div class="wrap" id="ftr"></div></footer><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="live" class="sr" aria-live="polite"></div><div id="ov" class="ov" hidden></div>';
   host.addEventListener("click",onClick);host.addEventListener("change",onChange);host.addEventListener("change",onFile);host.addEventListener("input",onInput);
   host.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.docfile)addUploads(e.target)});

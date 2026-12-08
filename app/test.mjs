@@ -54,8 +54,8 @@ await pics.nth(0).setInputFiles({ name: "me.png", mimeType: "image/png", buffer:
 await pics.nth(1).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
 await a.waitForFunction(() => [...document.querySelectorAll(".pic input[type=hidden]")].every(i => i.value));
 await shot(a, "2-profile");
-await a.check("[name=theme][value=navy]");
-await a.click("main button");
+await a.fill("[name=theme]", "#1f3a5f");
+await a.click("main button.btn");
 await a.waitForURL("**/dashboard"); await shot(a, "3-dashboard");
 t("sign up, profile and dashboard work", (await a.getByLabel("Your link").inputValue()).endsWith("/a/jane-testagent"));
 t("a confirmation email was sent and the owner is told", sent.length === 2 && sent[0].to[0] === "jane@example.com" && sent[1].to[0] === "boss@example.com");
@@ -73,7 +73,7 @@ t("no email goes out before approval", (await early()).status === 403 && sent.le
 
 const b = await person();
 await join(b, "boss@example.com", "Jane Testagent", "Second Co");
-await b.click("main button"); await b.waitForURL("**/dashboard");
+await b.click("main button.btn"); await b.waitForURL("**/dashboard");
 t("same name gets its own link", (await b.getByLabel("Your link").inputValue()).endsWith("/a/jane-testagent-2"));
 t("one agent cannot open the account list", (await a.goto(BASE + "/admin")).status() === 404);
 t("an unconfirmed owner email gets no admin access", (await b.goto(BASE + "/admin")).status() === 404);
@@ -115,7 +115,7 @@ for (let i = 0; i < 40 && !(await walker.locator("#mpForm").count()); i++) {
   await next.click();
 }
 t("solar is asked in the main steps and the repairs question is there", solarSeen && await walker.evaluate(() => true));
-t("no Share button, theme and photo are on the page", await walker.evaluate(() => !document.querySelector('[data-how="share"]') && document.querySelector("#apt-root").closest("[data-theme=navy]") !== null || document.querySelector('[data-theme="navy"]') !== null) && await walker.locator("header.top img.face").count() === 1);
+t("no Share button, theme and photo are on the page", await walker.evaluate(() => !document.querySelector('[data-how="share"]') && document.querySelector("#apt-root").closest("[data-theme=custom]") !== null || document.querySelector('[data-theme="navy"]') !== null) && await walker.locator("header.top img.face").count() === 1);
 await walker.click("[data-act=addDetail]");
 for (let i = 0; i < 10 && !(await walker.locator("input[data-docfile]").count()); i++) await walker.locator("#apt-root [data-act=next]:visible, #apt-root [data-act=skip]:visible").first().click();
 await walker.locator("input[data-docfile]").setInputFiles({ name: "scan.png", mimeType: "image/png", buffer: png });
@@ -164,13 +164,13 @@ t("a reset link works only once", (await c.locator("main").innerText()).includes
 // changing the color later, typing a plain website, the buyer side, and every account page
 await b.goto(BASE + "/profile");
 await b.fill("[name=website]", "www.janesells.com");
-await b.check("[name=theme][value=forest]");
-await b.click("main button"); await b.waitForURL("**/dashboard");
+await b.fill("[name=theme]", "#2e5944");
+await b.click("main button.btn"); await b.waitForURL("**/dashboard");
 await b.goto(BASE + "/profile");
 t("a plain .com website is accepted", await b.inputValue("[name=website]") === "https://www.janesells.com");
 const colors = async () => { await b.goto(BASE + "/a/jane-testagent-2"); await b.waitForSelector("#apt-root h1"); return b.evaluate(() => ["header.top", ".foot", ".hero"].map(s => getComputedStyle(document.querySelector("#apt-root " + s)).backgroundColor).join()); };
 const forest = await colors();
-await b.goto(BASE + "/profile"); await b.check("[name=theme][value=burgundy]"); await b.click("main button"); await b.waitForURL("**/dashboard");
+await b.goto(BASE + "/profile"); await b.fill("[name=theme]", "#7a2e3b"); await b.click("main button.btn"); await b.waitForURL("**/dashboard");
 const burgundy = await colors();
 t("changing the color changes the top, the banner and the bottom", forest.split(",").length === 9 && forest !== burgundy && burgundy.startsWith("rgb(122, 46, 59)"));
 await b.click("#apt-root [data-go=buyer]");

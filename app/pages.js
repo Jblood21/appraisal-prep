@@ -51,9 +51,25 @@ export const reset = ({ token = "", error = "" } = {}) => `<h1>Choose a new pass
 <form method="post" class="card"><input type="hidden" name="token" value="${esc(token)}">
 ${input("password", "New password", { type: "password", auto: "new-password", min: 10, hint: "At least 10 characters." })}<button class="btn">Save password</button></form>`;
 
-// key: [label, accent color used in emails]. The empty key is the default teal.
-export const THEMES = { "": ["Teal", "#328081"], navy: ["Navy", "#27496F"], forest: ["Forest", "#2F6B4F"], burgundy: ["Burgundy", "#8A3443"], charcoal: ["Charcoal", "#44505A"] };
-const themes = current => `<fieldset class="themes"><legend>Color theme for your page</legend>${Object.entries(THEMES).map(([k, [label]]) => `<label><input type="radio" name="theme" value="${k}"${(current || "") === k ? " checked" : ""}><span class="sw ${k || "teal"}"></span>${label}</label>`).join("")}</fieldset>`;
+export const TEAL = "#328081";
+// Colors saved before the color wheel existed.
+const NAMED = { navy: "#27496f", forest: "#2f6b4f", burgundy: "#8a3443", charcoal: "#44505a" };
+// Any color can be picked. One too light for white lettering is deepened until it can be read.
+export function themeColor(v) {
+  const s = NAMED[v] || String(v || "").toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(s) || s === TEAL) return "";
+  let c = [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const light = () => c.reduce((n, x, i) => n + [0.2126, 0.7152, 0.0722][i] * (x /= 255, x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), 0);
+  while (1.05 / (light() + 0.05) < 4.5) c = c.map(x => Math.floor(x * 0.96));
+  return "#" + c.map(x => x.toString(16).padStart(2, "0")).join("");
+}
+const themes = current => `<fieldset class="colors" data-default="${TEAL}"><legend>Color for your page</legend>
+<div class="wheel" hidden><span></span></div>
+<div class="pickside"><label class="shade" hidden>Light or dark<input type="range" min="20" max="100"></label>
+<label class="exact">Your color<input type="color" name="theme" value="${themeColor(current) || TEAL}"></label>
+<div class="sample" hidden>Your page header</div>
+<button type="button" class="link" data-reset hidden>Use the original teal</button>
+<small>Very light colors are deepened so white lettering stays readable.</small></div></fieldset>`;
 const picture = (name, label, current, hint, kind, picked = "") => `<fieldset class="pic" data-kind="${kind}"><legend>${label} <span class="opt">optional</span></legend>
 <div class="frame ${kind}"><img alt="" ${current ? `src="${current}"` : "hidden"}></div>
 <div><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="${label}"><input type="hidden" name="${name}" value="${esc(picked)}">

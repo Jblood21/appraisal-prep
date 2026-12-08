@@ -109,7 +109,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
     if (b.type !== "check" && count >= 25) return new Response('{"ok":false,"error":"slow_down"}', { status: 429 });
     const agent = {
       name: u.name, title: u.title, brokerage: u.brokerage, email: u.email, phone: u.phone, license: u.license, website: u.website,
-      fromName: `${u.name} | ${u.brokerage}`.replace(/[<>"@,;]/g, ""), photo: imgUrl(u, "photo"), logo: imgUrl(u, "logo"), uiLogo: imgUrl(u, "logo"), pdfLogo: u.logo, pdfPhoto: u.photo, theme: u.theme, accent: P.THEMES[u.theme]?.[1] || "", active: true
+      fromName: `${u.name} | ${u.brokerage}`.replace(/[<>"@,;]/g, ""), photo: imgUrl(u, "photo"), logo: imgUrl(u, "logo"), uiLogo: imgUrl(u, "logo"), pdfLogo: u.logo, pdfPhoto: u.photo, theme: P.themeColor(u.theme), accent: P.themeColor(u.theme), active: true
     };
     const headers = { Origin: origin, "Content-Type": "application/json" };
     for (const h of ["x-forwarded-for", "cf-connecting-ip"]) if (req.headers[h]) headers[h] = req.headers[h];
@@ -266,7 +266,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       }
       if (path === "/profile") {
         if (method === "GET") return view("My details", P.profile({ u: user, first: !user.slug }));
-        const u = { ...user, name: field("name", 60), title: field("title", 80), brokerage: field("brokerage", 80), phone: field("phone", 30), license: field("license", 40), website: webAddress(field("website", 200)), theme: Object.hasOwn(P.THEMES, field("theme", 20)) ? field("theme", 20) : "" };
+        const u = { ...user, name: field("name", 60), title: field("title", 80), brokerage: field("brokerage", 80), phone: field("phone", 30), license: field("license", 40), website: webAddress(field("website", 200)), theme: P.themeColor(field("theme", 20)) };
         const fail = error => view("My details", P.profile({ u, error, first: !user.slug, picked: Object.fromEntries(["photo", "logo"].map(k => [k, picture(String(form.get(k) || ""), k === "logo" ? ["png"] : ["jpeg", "png"]) || ""])) }), true, 400);
         for (const [k, types] of [["photo", ["jpeg", "png"]], ["logo", ["png"]]]) {
           if (form.get("remove_" + k)) u[k] = "";
