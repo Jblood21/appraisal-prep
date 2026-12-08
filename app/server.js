@@ -42,6 +42,9 @@ function picture(v, types) {
   return head.startsWith(m[1] === "png" ? "89504e470d0a1a0a" : "ffd8ff") ? v : null;
 }
 
+// "yourname.com", "www.yourname.com" or "http://..." all become a secure address.
+const webAddress = v => v ? "https://" + v.replace(/^\s*(https?:)?\/*/i, "") : "";
+
 export async function createApp({ env = process.env, db, assets = here("../.app/host/") } = {}) {
   db = db || await openDb(env.DATABASE_URL);
   const q = db.q;
@@ -50,6 +53,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
   const files = fs.readdirSync(assets);
   const script = files.find(f => /^appraisal-prep\..*\.min\.js$/.test(f));
   const canEmail = !!env.RESEND_API_KEY;
+  const scriptVer = sha(fs.readFileSync(assets + script, "utf8")).slice(0, 8); // a new build is never served from an old browser copy
 
   async function sendMail(to, subject, line, url) {
     if (!canEmail) return false;
@@ -123,6 +127,12 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       const origin = String(req.headers.origin || "");
       const sameOrigin = !!origin && origin.replace(/^https?:\/\//, "") === host;
 
+      // Pages opened on another address move to the main one. Sign in, preview and photos only work on one.
+      if (method === "GET" && env.BASE_URL && host && host !== new URL(base).host && !/^\/(health|api\/|assets\/|img\/|embed\.js)/.test(path)) {
+        res.writeHead(302, { location: base + path + url.search, "cache-control": "no-store" });
+        return res.end();
+      }
+
       if (method === "GET") {
         if (path === "/health" || path === "/api/mail/health") return send(200, "ok", "text/plain");
         if (path === "/site.css") return send(200, fs.readFileSync(here("site.css")), "text/css", { "cache-control": "max-age=300" });
@@ -143,7 +153,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         const a = /^\/a\/([a-z0-9-]+)\/?$/.exec(path);
         if (a) {
           const u = (await q("select * from users where slug=$1", [a[1]]))[0];
-          return canSee(u, await viewerOf(req)) ? send(200, P.clientPage(u.name, u.slug, script)) : send(404, P.page("Not found", P.message("This page is not available", "Check the link with the person who sent it."), { narrow: true }));
+          return canSee(u, await viewerOf(req)) ? send(200, P.clientPage(u.name, u.slug, script + "?v=" + scriptVer)) : send(404, P.page("Not found", P.message("This page is not available", "Check the link with the person who sent it."), { narrow: true }));
         }
       }
 
@@ -245,7 +255,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       }
       if (path === "/profile") {
         if (method === "GET") return view("My details", P.profile({ u: user, first: !user.slug }));
-        const u = { ...user, name: field("name", 60), title: field("title", 80), brokerage: field("brokerage", 80), phone: field("phone", 30), license: field("license", 40), website: field("website", 200), theme: Object.hasOwn(P.THEMES, field("theme", 20)) ? field("theme", 20) : "" };
+        const u = { ...user, name: field("name", 60), title: field("title", 80), brokerage: field("brokerage", 80), phone: field("phone", 30), license: field("license", 40), website: webAddress(field("website", 200)), theme: Object.hasOwn(P.THEMES, field("theme", 20)) ? field("theme", 20) : "" };
         const fail = error => view("My details", P.profile({ u, error, first: !user.slug }), true, 400);
         for (const [k, types] of [["photo", ["jpeg", "png"]], ["logo", ["png"]]]) {
           if (form.get("remove_" + k)) u[k] = "";
@@ -253,7 +263,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
           if (v) { const ok = picture(v, types); if (!ok) return fail("That picture could not be used. Try another one."); u[k] = ok; }
         }
         if (!u.name || !u.brokerage || !u.phone) return fail("Name, brokerage and phone are needed.");
-        if (u.website && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(u.website)) return fail("Start the website with https://");
+        if (u.website && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+([\/?#]\S*)?$/i.test(u.website)) return fail("Enter a website such as yourname.com");
         const slug = user.slug || await newSlug(u.name);
         await q("update users set slug=$1,name=$2,title=$3,brokerage=$4,phone=$5,license=$6,website=$7,photo=$8,logo=$9,theme=$10 where id=$11",
           [slug, u.name, u.title, u.brokerage, u.phone, u.license, u.website, u.photo, u.logo, u.theme, user.id]);

@@ -161,6 +161,32 @@ await a.goto(BASE + "/dashboard");
 t("reset signs out old sessions", a.url().endsWith("/login"));
 await c.goto(link); await c.fill("[name=password]", "yet-another-password"); await c.click("main button");
 t("a reset link works only once", (await c.locator("main").innerText()).includes("expired"));
+// changing the color later, typing a plain website, the buyer side, and every account page
+await b.goto(BASE + "/profile");
+await b.fill("[name=website]", "www.janesells.com");
+await b.check("[name=theme][value=forest]");
+await b.click("main button"); await b.waitForURL("**/dashboard");
+await b.goto(BASE + "/profile");
+t("a plain .com website is accepted", await b.inputValue("[name=website]") === "https://www.janesells.com");
+const colors = async () => { await b.goto(BASE + "/a/jane-testagent-2"); await b.waitForSelector("#apt-root h1"); return b.evaluate(() => ["header.top", ".foot", ".hero"].map(s => getComputedStyle(document.querySelector("#apt-root " + s)).backgroundColor).join()); };
+const forest = await colors();
+await b.goto(BASE + "/profile"); await b.check("[name=theme][value=burgundy]"); await b.click("main button"); await b.waitForURL("**/dashboard");
+const burgundy = await colors();
+t("changing the color changes the top, the banner and the bottom", forest.split(",").length === 9 && forest !== burgundy && burgundy.startsWith("rgb(122, 46, 59)"));
+await b.click("#apt-root [data-go=buyer]");
+await b.fill("#newHome", "9 Test Lane"); await b.click("[data-act=addHome]");
+t("the buyer side adds a home", (await b.locator("#apt-root").innerText()).toLowerCase().includes("rooms to check"));
+const broken = [];
+for (const p of ["/dashboard", "/profile", "/admin", "/forgot"]) {
+  const r = await b.goto(BASE + p);
+  if (r.status() !== 200) broken.push(p);
+  for (const href of await b.locator("a[href^='/'], a[href^='" + BASE + "']").evaluateAll(l => l.map(x => x.href))) if ((await b.request.get(href)).status() !== 200) broken.push(p + " > " + href);
+}
+t("every account page and link loads " + broken.join(), !broken.length);
+await b.goto(BASE + "/dashboard"); await b.click("text=Sign out");
+t("sign out works", (await b.goto(BASE + "/dashboard")) && b.url().endsWith("/login"));
+const moved = await new Promise(done => http.get({ port: PORT, path: "/a/x?y=1", headers: { host: "old.example.com" } }, r => { r.resume(); done(r.statusCode + " " + r.headers.location); }));
+t("another address is sent to the main one", moved === "302 " + BASE + "/a/x?y=1");
 const cross = await realFetch(BASE + "/signup", { method: "POST", headers: { Origin: "https://evil.test" }, body: "email=x@y.com&password=aaaaaaaaaaaa" });
 t("forms posted from another site are refused", cross.status === 403);
 

@@ -63,7 +63,7 @@ ${picture("photo", "Your photo", u.photo, "A square head shot works best.", "pho
 <div class="two">${input("name", "Full name", { value: u.name, auto: "name" })}${input("title", "Title", { value: u.title, required: false })}</div>
 ${input("brokerage", "Brokerage or company", { value: u.brokerage, auto: "organization" })}
 <div class="two">${input("phone", "Phone", { type: "tel", value: u.phone, auto: "tel", max: 30 })}${input("license", "License number", { value: u.license, required: false, max: 40 })}</div>
-${input("website", "Website", { value: u.website, required: false, hint: "Starts with https://", max: 200 })}
+${input("website", "Website", { value: u.website, required: false, hint: "For example yourname.com", max: 190 })}
 ${picture("logo", "Company logo", u.logo, "Use a light or white version. It sits on a dark header.", "logo")}
 ${themes(u.theme)}
 <p class="hint">Client emails go to you at <b>${esc(u.email)}</b>.</p>
@@ -77,7 +77,7 @@ ${!u.verified ? `<div class="note warn"><p>Confirm your email to turn on emailin
 <p class="actions"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Open my page</a><a class="btn alt" href="/profile">Edit my details</a></p></section>
 <section class="card"><h2>Put it on your website or Lofty</h2><p>Paste this into an embed or HTML block.</p><div class="copy"><textarea readonly rows="4" aria-label="Embed code">${esc(snippet)}</textarea><button type="button" class="btn small" data-copy>Copy</button></div></section>`;
 
-export const adminList = rows => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.disabled ? "Off" : !r.approved ? "Waiting for approval" + (r.verified ? "" : ", email not confirmed") : r.verified ? "On" : "Email not confirmed"}</td><td><form method="post" class="actions"><input type="hidden" name="id" value="${r.id}">${!r.approved && !r.disabled ? '<button class="btn small" name="do" value="approve">Approve</button>' : ""}<button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form></td></tr>`).join("")}</tbody></table></div>`;
+export const adminList = rows => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug && !r.disabled ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.disabled ? "Off" : !r.approved ? "Waiting for approval" + (r.verified ? "" : ", email not confirmed") : r.verified ? "On" : "Email not confirmed"}</td><td><form method="post" class="actions"><input type="hidden" name="id" value="${r.id}">${!r.approved && !r.disabled ? '<button class="btn small" name="do" value="approve">Approve</button>' : ""}<button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form></td></tr>`).join("")}</tbody></table></div>`;
 
 export const message = (title, text) => `<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a class="btn" href="/">Continue</a></p>`;
 
