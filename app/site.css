@@ -8,7 +8,6 @@ h1{font-size:clamp(1.6rem,4vw,2.3rem);line-height:1.15;margin:0 0 12px}h2{font-s
 .bar nav{display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px}.bar nav a,.bar .link{color:#fff}.bar form{margin:0}
 .bar .btn.small{background:#fff;color:var(--accent2);border-color:#fff}
 main{max-width:1040px;margin:0 auto;padding:36px 20px 72px}main.narrow{max-width:580px}
-.test{margin:0;padding:8px 20px;background:#fbf4e6;color:#6b4600;text-align:center;font-size:.9rem}
 .card{display:grid;gap:18px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:24px;margin:18px 0}
 .card h2,.card p{margin:0}
 label{display:grid;gap:6px;align-content:start;font-weight:600;font-size:.95rem}
