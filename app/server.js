@@ -87,9 +87,9 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
 
   const imgUrl = (u, kind) => u[kind] ? `${base}/img/${u.slug}/${kind}?v=${sha(u[kind]).slice(0, 8)}` : "";
 
-  // A page is public only once the owner approves it. The agent and the owner can preview it before that.
+  // Every page is public as soon as it is set up. The owner can turn an account off.
   const isOwner = u => !!u && u.verified && admins.includes(u.email);
-  const live = u => !u.disabled && (u.approved || isOwner(u));
+  const live = u => !u.disabled;
   const canSee = (u, viewer) => !!u && (live(u) || (!u.disabled && !!viewer && (viewer.id === u.id || isOwner(viewer))));
   const viewerOf = async req => {
     const sid = /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie || "")?.[1];
@@ -254,7 +254,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         if (owner && owner !== user?.id) return view("Email", P.message("Sign in to confirm", "Sign in to your account, then open the link in your email again.", "/login", "Sign in"), true, 401);
         const id = await useToken(t, "verify");
         if (id) await q("update users set verified=true where id=$1", [id]);
-        return view("Email", P.message(id ? "Email confirmed" : "That link has expired", id ? "Your page can email packets once it is approved." : "Sign in and send a new one.", id ? "/dashboard" : "/login", id ? "Go to my page" : "Sign in"), true, id ? 200 : 400);
+        return view("Email", P.message(id ? "Email confirmed" : "That link has expired", id ? "Your page can now email packets." : "Sign in and send a new one.", id ? "/dashboard" : "/login", id ? "Go to my page" : "Sign in"), true, id ? 200 : 400);
       }
 
       if (!["/dashboard", "/profile", "/admin", "/verify/send"].includes(path)) return view("Not found", P.message("Page not found", "That address does not exist."), true, 404);
@@ -278,9 +278,9 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         const slug = user.slug || await newSlug(u.name);
         await q("update users set slug=$1,name=$2,title=$3,brokerage=$4,phone=$5,license=$6,website=$7,photo=$8,logo=$9,theme=$10 where id=$11",
           [slug, u.name, u.title, u.brokerage, u.phone, u.license, u.website, u.photo, u.logo, u.theme, user.id]);
-        if (!user.slug && !live(user)) for (const to of admins) await sendMail(to, "New agent waiting for approval", `${u.name} (${u.brokerage}) is waiting for approval:`, base + "/admin");
-        if (user.approved && ["name", "brokerage", "photo", "logo"].some(k => u[k] !== user[k]) && !tooMany("changed:" + user.id, 3))
-          for (const to of admins) await sendMail(to, "An approved agent changed their page", `${u.name} (${u.brokerage}) changed their name, brokerage or pictures:`, `${base}/a/${slug}`);
+        if (!user.slug) for (const to of admins) await sendMail(to, "New agent page", `${u.name} (${u.brokerage}) set up a page:`, `${base}/a/${slug}`);
+        if (user.slug && ["name", "brokerage", "photo", "logo"].some(k => u[k] !== user[k]) && !tooMany("changed:" + user.id, 3))
+          for (const to of admins) await sendMail(to, "An agent changed their page", `${u.name} (${u.brokerage}) changed their name, brokerage or pictures:`, `${base}/a/${slug}`);
         return go("/dashboard");
       }
       if (path === "/dashboard") {
@@ -296,13 +296,10 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       if (!admin) return view("Not found", P.message("Page not found", "That address does not exist."), true, 404);
       if (method === "POST") {
         const id = parseInt(field("id"), 10) || 0;
-        if (field("do") === "approve") {
-          const a = (await q("update users set approved=true where id=$1 and not approved returning email,slug", [id]))[0];
-          if (a?.slug) await sendMail(a.email, "Your page is live", "Your Appraisal Prep page is approved. Share this link:", `${base}/a/${a.slug}`);
-        } else await q("update users set disabled=not disabled where id=$1 and id<>$2", [id, user.id]);
+        await q("update users set disabled=not disabled where id=$1 and id<>$2", [id, user.id]);
         return go("/admin");
       }
-      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled,approved from users order by approved, created desc limit 500"), user.id), false);
+      return view("Accounts", P.adminList(await q("select id,name,email,slug,verified,disabled from users order by created desc limit 500"), user.id), false);
     } catch (e) {
       console.error("request failed:", e && e.code || e && e.name);
       if (!res.headersSent) send(500, P.page("Error", P.message("Something went wrong", "Try again."), { narrow: true }));

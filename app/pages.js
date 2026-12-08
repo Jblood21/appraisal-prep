@@ -27,7 +27,7 @@ const list = a => "<ul>" + a.map(x => `<li>${x}</li>`).join("") + "</ul>";
 export const landing = () => `<div class="home">
 <div class="hero"><header class="wrap top"><a class="mark" href="/">Appraisal Prep</a><nav><a href="/login">Sign in</a><a class="btn small" href="/signup">Create account</a></nav></header>
 <div class="wrap copy"><div><h1>Help your clients get ready for the appraisal</h1><p>Your own page with your photo and brokerage. Sellers and buyers use it, and the documents they make carry your name.</p>${CTA}</div></div></div>
-<main><ol class="wrap tiles"><li><h2>Create your account</h2><p>Sign up with your email and a password.</p></li><li><h2>Add your details</h2><p>Your photo, brokerage, phone and logo.</p></li><li><h2>Share your link</h2><p>Once approved, send it to clients or place it on your website.</p></li></ol>
+<main><ol class="wrap tiles"><li><h2>Create your account</h2><p>Sign up with your email and a password.</p></li><li><h2>Add your details</h2><p>Your photo, brokerage, phone and logo.</p></li><li><h2>Share your link</h2><p>Send it to clients or place it on your website.</p></li></ol>
 <section class="wrap gets"><h2>What your clients get</h2><div><article><h3>Sellers</h3>${list(["A packet of home facts to hand to the appraiser", "A prep sheet: what to fix first and papers to find", "A step by step walk through the home"])}</article><article><h3>Buyers</h3>${list(["A checklist to use while touring homes", "A summary of each walk-through", "A side by side home comparison"])}</article></div></section>
 <section class="band"><h2>Set up your page</h2>${CTA}</section></main></div>`;
 
@@ -88,15 +88,14 @@ ${themes(u.theme)}
 <p class="hint">Packet emails from your page are copied to you at <b>${esc(u.email)}</b> and to Alan Blood at Summit Home Loans. Financing requests go to Summit Home Loans.</p>
 <button class="btn">${first ? "Create my page" : "Save"}</button></form>`;
 
-export const dashboard = ({ u, link, snippet, canVerify, live, msg = "" }) => `<h1>${u.disabled ? "Your page is off" : live ? "Your page is ready" : "Waiting for approval"}</h1>${note(msg)}
-${!live && !u.disabled ? '<p class="note warn">You can preview your page now.</p>' : ""}
+export const dashboard = ({ u, link, snippet, canVerify, live, msg = "" }) => `<h1>${u.disabled ? "Your page is off" : "Your page is ready"}</h1>${note(msg)}
 ${u.disabled ? note("This account is turned off, so your page is not available.", true) : ""}
-${!u.verified && !u.disabled ? `<div class="note warn"><p>Emailing packets needs a confirmed email and an approved page.${canVerify ? "" : " Email is not set up on this site yet."}</p>${canVerify ? '<form method="post" action="/verify/send"><button class="btn small">Send the confirmation email</button></form>' : ""}</div>` : ""}
+${!u.verified && !u.disabled ? `<div class="note warn"><p>Emailing packets needs a confirmed email.${canVerify ? "" : " Email is not set up on this site yet."}</p>${canVerify ? '<form method="post" action="/verify/send"><button class="btn small">Send the confirmation email</button></form>' : ""}</div>` : ""}
 ${u.disabled ? "" : `<section class="card"><h2>Share your link</h2><div class="copy"><input readonly value="${esc(link)}" aria-label="Your link"><button type="button" class="btn small" data-copy>Copy</button></div>
 <p class="actions"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Open my page</a><a class="btn alt" href="/profile">Edit my details</a></p></section>
 <section class="card"><h2>Put it on your website or Lofty</h2><p>Paste this into an embed or HTML block.</p><div class="copy"><textarea readonly rows="4" aria-label="Embed code">${esc(snippet)}</textarea><button type="button" class="btn small" data-copy>Copy</button></div></section>`}`;
 
-export const adminList = (rows, me) => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug && !r.disabled ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.id === me ? "On" : r.disabled ? "Off" : !r.approved ? "Waiting for approval" + (r.verified ? "" : ", email not confirmed") : r.verified ? "On" : "Email not confirmed"}</td><td>${r.id === me ? "" : `<form method="post" class="actions"><input type="hidden" name="id" value="${r.id}">${!r.approved && !r.disabled ? '<button class="btn small" name="do" value="approve">Approve</button>' : ""}<button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form>`}</td></tr>`).join("")}</tbody></table></div>`;
+export const adminList = (rows, me) => `<h1>Accounts</h1><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Page</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${r.slug && !r.disabled ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.id === me ? "On" : r.disabled ? "Off" : r.verified ? "On" : "Email not confirmed"}</td><td>${r.id === me ? "" : `<form method="post" class="actions"><input type="hidden" name="id" value="${r.id}"><button class="link">${r.disabled ? "Turn on" : "Turn off"}</button></form>`}</td></tr>`).join("")}</tbody></table></div>`;
 
 export const message = (title, text, href = "/", label = "Go to home page") => `<h1>${esc(title)}</h1><div class="card"><p>${esc(text)}</p><p><a class="btn" href="${href}">${label}</a></p></div>`;
 

@@ -60,17 +60,12 @@ await a.waitForURL("**/dashboard"); await shot(a, "3-dashboard");
 t("sign up, profile and dashboard work", (await a.getByLabel("Your link").inputValue()).endsWith("/a/jane-testagent"));
 t("a confirmation email was sent and the owner is told", sent.length === 2 && sent[0].to[0] === "jane@example.com" && sent[1].to[0] === "boss@example.com");
 const stranger = await person();
-t("an unapproved page is hidden from the public", (await stranger.goto(BASE + "/a/jane-testagent")).status() === 404 && (await stranger.goto(BASE + "/img/jane-testagent/photo")).status() === 404);
-await a.goto(BASE + "/a/jane-testagent"); await a.waitForSelector("#apt-root h1");
-t("the agent can preview before approval", (await a.locator("#apt-root").innerText()).includes("Jane Testagent"));
+t("a new page is public right away", (await stranger.goto(BASE + "/a/jane-testagent")).status() === 200);
 const scanner = await person();
 await scanner.goto(mailLink(0));
 t("opening the link while signed out confirms nothing", (await scanner.locator("main").innerText()).includes("Sign in to confirm"));
 await a.goto(mailLink(0));
 t("confirmation link works", (await a.locator("main").innerText()).includes("Email confirmed"));
-const early = () => realFetch(BASE + "/api/mail", { method: "POST", headers: { Origin: BASE, "Content-Type": "application/json" }, body: JSON.stringify({ type: "appraisal", agentKey: "jane-testagent", clientName: "Pat", clientEmail: "early@example.com", consent: { contact: true }, pdf: Buffer.from("%PDF-1.3\n").toString("base64") }) });
-t("no email goes out before approval", (await early()).status === 403 && sent.length === 2);
-
 const b = await person();
 await join(b, "boss@example.com", "Jane Testagent", "Second Co");
 await b.click("main button.btn"); await b.waitForURL("**/dashboard");
@@ -79,9 +74,6 @@ t("one agent cannot open the account list", (await a.goto(BASE + "/admin")).stat
 t("an unconfirmed owner email gets no admin access", (await b.goto(BASE + "/admin")).status() === 404);
 await b.goto(mailLink(sent.findLastIndex(m => m.to[0] === "boss@example.com" && m.subject === "Confirm your email")));
 await b.goto(BASE + "/admin"); await shot(b, "7-admin");
-await b.locator("tr", { hasText: "jane@example.com" }).getByRole("button", { name: "Approve" }).click();
-t("owner approves and the agent is told", sent.at(-1).to[0] === "jane@example.com" && sent.at(-1).subject === "Your page is live");
-
 const client = await person();
 await client.goto(BASE + "/a/jane-testagent");
 await client.waitForSelector("#apt-root h1");
