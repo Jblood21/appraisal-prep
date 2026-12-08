@@ -73,7 +73,7 @@ ${themes(u.theme)}
 <button class="btn">${first ? "Create my page" : "Save"}</button></form>`;
 
 export const dashboard = ({ u, link, snippet, canVerify, live, msg = "" }) => `<h1>${u.disabled ? "Your page is off" : live ? "Your page is ready" : "Waiting for approval"}</h1>${note(msg)}
-${!live && !u.disabled ? '<p class="note warn">Only you and the site owner can see your page until it is approved. You can preview it now.</p>' : ""}
+${!live && !u.disabled ? '<p class="note warn">You can preview your page now.</p>' : ""}
 ${u.disabled ? note("This account is turned off, so your page is not available.", true) : ""}
 ${!u.verified && !u.disabled ? `<div class="note warn"><p>Emailing packets needs a confirmed email and an approved page.${canVerify ? "" : " Email is not set up on this site yet."}</p>${canVerify ? '<form method="post" action="/verify/send"><button class="btn small">Send the confirmation email</button></form>' : ""}</div>` : ""}
 ${u.disabled ? "" : `<section class="card"><h2>Share your link</h2><div class="copy"><input readonly value="${esc(link)}" aria-label="Your link"><button type="button" class="btn small" data-copy>Copy</button></div>
