@@ -1032,7 +1032,7 @@ function buyerLive(){
 function buyerSum(h){
   const st=homeStats(h),qs=buyerQuestions(h);
   const li=a=>a.length?'<ul class="plain">'+a.map(it=>'<li><strong>'+esc(it.t)+'</strong>'+((h.items[it.id]||{}).n?': '+esc(h.items[it.id].n):"")+'</li>').join("")+'</ul>':'<p class="why">None marked.</p>';
-  return '<p class="lab">Summary &middot; '+esc(h.addr||"Home")+'</p><h2 id="bH" tabindex="-1">What you found</h2><div class="tiles tiles5"><div class="tile"><b>'+st.good+'</b><span>Looks fine</span></div><div class="tile"><b>'+st.watch+'</b><span>Needs a closer look</span></div><div class="tile"><b>'+st.repair+'</b><span>Problem seen</span></div><div class="tile"><b>'+st.unsure+'</b><span>Can\u2019t tell</span></div><div class="tile"><b>'+st.none+'</b><span>Not checked</span></div></div>'+
+  return '<p class="lab homelab">Summary &middot; '+esc(h.addr||"Home")+'</p><h2 id="bH" tabindex="-1">What you found</h2><div class="tiles tiles5"><div class="tile"><b>'+st.good+'</b><span>Looks fine</span></div><div class="tile"><b>'+st.watch+'</b><span>Needs a closer look</span></div><div class="tile"><b>'+st.repair+'</b><span>Problem seen</span></div><div class="tile"><b>'+st.unsure+'</b><span>Can\u2019t tell</span></div><div class="tile"><b>'+st.none+'</b><span>Not checked</span></div></div>'+
    block("Problems to raise with the seller",li(st.rl),"The appraiser records known problems and says whether each one affects the home’s safety or soundness. Your lender decides what must be fixed, based on the loan and what the appraiser finds.")+
    block("Needs a closer look",li(st.wl))+
    block("Could not tell",li(st.ul),"Ask the listing agent about these, or have them checked at the inspection.")+

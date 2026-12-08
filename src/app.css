@@ -486,3 +486,5 @@ html.apt-lock,html.apt-lock body{overflow:visible}}
 .lrg-appraisal .steplist li:has(+.optlab) .pr{border-bottom:0}
 @media screen and (max-width:640px){.lrg-appraisal .top .logo{max-width:100px}}
 @media screen and (max-width:480px){.lrg-appraisal .top .brand .bn{font-size:1rem}.lrg-appraisal .ovbar .rowbtn{width:100%;flex-wrap:nowrap}.lrg-appraisal .ovbar .rowbtn .btn{flex:1;min-height:44px;padding:0 8px;font-size:.75rem}.doc dl.fg.c2{grid-template-columns:1fr}}
+
+.lrg-appraisal .lab.homelab{display:block}
