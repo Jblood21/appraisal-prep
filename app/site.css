@@ -48,3 +48,11 @@ small,.hint,.opt{font-weight:400;font-size:.85rem;color:var(--ink2)}
 .themes{display:flex;flex-wrap:wrap;gap:10px;border:0;padding:0;margin:0}.themes legend{font-weight:600;font-size:.95rem;margin-bottom:8px;padding:0}
 .themes label{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border:1px solid var(--line);border-radius:999px;font-weight:400;cursor:pointer}.themes label:has(:checked){border-color:var(--ink);font-weight:600}
 .sw{flex:none;display:block;width:22px;height:22px;border-radius:50%;background:#3e8d8c}.sw.navy{background:#1f3a5f}.sw.forest{background:#2e5944}.sw.burgundy{background:#7a2e3b}.sw.charcoal{background:#2b2f33}
+.signin{max-width:none;min-height:100vh;display:grid;place-items:center;padding:32px}
+.signin .box{width:min(1100px,100%);min-height:660px;display:grid;grid-template-columns:1fr 1.15fr;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px rgba(9,40,42,.14)}
+.signin .side{display:grid;grid-template-rows:auto 1fr;gap:20px;padding:40px 52px}.signin .mark{color:var(--ink);font-size:.9rem}
+.signin .in{align-self:center;display:grid;gap:24px}.signin h1{margin:0;font-size:2rem}.signin p{margin:0}.signin .sub{color:var(--ink2)}.signin form{display:grid;gap:16px}
+.signin .forgot{text-align:right;font-size:.9rem}.signin .new{border-top:1px solid var(--line);padding-top:18px;text-align:center}
+.signin .shot{position:relative;background:url(/signin.jpg) 55% 50%/cover}
+.signin .cap{position:absolute;left:0;right:0;bottom:0;padding:70px 34px 30px;color:#fff;background:linear-gradient(transparent,rgba(6,26,28,.92) 55%)}.signin .cap b{display:block;font-size:1.35rem;margin-bottom:6px}
+@media(max-width:820px){.signin{padding:12px;place-items:start center}.signin .box{grid-template-columns:1fr;min-height:0}.signin .shot{order:-1;height:220px}.signin .cap{display:none}.signin .side{padding:26px}}

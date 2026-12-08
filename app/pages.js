@@ -36,10 +36,13 @@ export const signup = ({ error = "", email = "" } = {}) => `<h1>Create account</
 ${input("password", "Password", { type: "password", auto: "new-password", min: 10, hint: "At least 10 characters." })}
 <button class="btn">Create account</button></form><p class="alt-link">Already have an account? <a href="/login">Sign in</a></p>`;
 
-export const login = ({ error = "", msg = "", email = "" } = {}) => `<div class="split"><img src="/login.jpg" alt="An appraiser with a tablet and measuring tool in a bright living room"><div><h1>Sign in</h1>${note(msg)}${note(error, true)}
-<form method="post" class="card">${input("email", "Email", { type: "email", value: email, auto: "email" })}
+export const login = ({ error = "", msg = "", email = "" } = {}) => `<main class="signin"><div class="box"><div class="side"><a class="mark" href="/">Appraisal Prep</a>
+<div class="in"><div><h1>Welcome back</h1><p class="sub">Sign in to your appraisal prep page.</p></div>${note(msg)}${note(error, true)}
+<form method="post">${input("email", "Email", { type: "email", value: email, auto: "email" })}
 ${input("password", "Password", { type: "password", auto: "current-password" })}
-<button class="btn">Sign in</button></form><p class="alt-link"><a href="/forgot">Forgot password</a> · <a href="/signup">Create account</a></p></div></div>`;
+<p class="forgot"><a href="/forgot">Forgot password</a></p><button class="btn">Sign in</button></form>
+<p class="new">New here? <a href="/signup">Create account</a></p></div></div>
+<div class="shot"><div class="cap"><b>Help your clients get ready for the appraisal</b>Your photo, your brokerage and one link to share.</div></div></div></main>`;
 
 export const forgot = ({ msg = "" } = {}) => `<h1>Reset your password</h1>${note(msg)}
 <form method="post" class="card">${input("email", "Email", { type: "email", auto: "email" })}<button class="btn">Email me a link</button></form>`;

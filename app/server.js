@@ -47,6 +47,7 @@ const webAddress = v => v ? "https://" + v.replace(/^\s*(https?:)?\/*/i, "") : "
 
 export async function createApp({ env = process.env, db, assets = here("../.app/host/") } = {}) {
   db = db || await openDb(env.DATABASE_URL);
+  console.log(db.temporary ? "accounts: memory only, erased on restart" : "accounts: saved in Postgres");
   const q = db.q;
   const base = (env.BASE_URL || env.RENDER_EXTERNAL_URL || "http://localhost:" + (env.PORT || 3000)).replace(/\/+$/, "");
   const admins = String(env.ADMIN_EMAILS || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
@@ -137,6 +138,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         if (path === "/health" || path === "/api/mail/health") return send(200, "ok", "text/plain");
         if (path === "/site.css") return send(200, fs.readFileSync(here("site.css")), "text/css", { "cache-control": "max-age=300" });
         if (path === "/login.jpg") return send(200, fs.readFileSync(here("login.jpg")), "image/jpeg", { "cache-control": "max-age=86400" });
+        if (path === "/signin.jpg") return send(200, fs.readFileSync(here("signin.jpg")), "image/jpeg", { "cache-control": "max-age=86400" });
         if (path === "/form.js") return send(200, fs.readFileSync(here("form.js")), "text/javascript", { "cache-control": "max-age=300" });
         // Reads the agent from the page element, so the page needs no inline script.
         if (path === "/assets/boot.js") return send(200, 'window.APPRAISAL_PREP_CONFIG={chrome:"full",agentKey:document.getElementById("apt-root").dataset.agent};', "text/javascript", { "cache-control": "max-age=300" });
@@ -205,9 +207,9 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         return signIn(made.id, "/profile");
       }
       if (path === "/login") {
-        if (method === "GET") return user ? go("/dashboard") : view("Sign in", P.login({ msg: url.searchParams.get("reset") ? "Password saved. Sign in with it now." : "" }), false);
+        if (method === "GET") return user ? go("/dashboard") : view("Sign in", P.login({ msg: url.searchParams.get("reset") ? "Password saved. Sign in with it now." : "" }), false, 200, true);
         const email = field("email").toLowerCase(), pass = String(form.get("password") || "").slice(0, 200);
-        const fail = error => view("Sign in", P.login({ error, email }), false, 401);
+        const fail = error => view("Sign in", P.login({ error, email }), false, 401, true);
         if (tooMany("login:" + ip, 30) || tooMany("login:" + email + ":" + ip, 10) || tooMany("login:" + email, 100)) return fail("Too many tries. Wait an hour and try again.");
         const u = (await q("select * from users where email=$1", [email]))[0];
         if (!(await checkPass(pass, u ? u.pass : DUMMY)) || !u) return fail("That email and password do not match.");
