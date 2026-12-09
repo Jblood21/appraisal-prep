@@ -102,3 +102,14 @@ export const message = (title, text, href = "/", label = "Go to home page") => `
 export const clientPage = (name, slug, script) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Appraisal Prep with ${esc(name)}</title><meta name="referrer" content="no-referrer"><style>html{-webkit-text-size-adjust:100%}body{margin:0;background:#fff}</style></head>
 <body><div id="apt-root" data-agent="${esc(slug)}"></div><script src="/assets/boot.js"></script><script src="/assets/${script}"></script></body></html>`;
+
+const hidden = html => html.replace("<head>", '<head><meta name="robots" content="noindex,nofollow">');
+export const hqLogin = ({ error = "", email = "" } = {}) => hidden(page("Admin", `<main class="narrow"><h1>Admin</h1>${note(error, true)}<form method="post" class="card">${input("email", "Email", { type: "email", value: email, auto: "username" })}${input("password", "Password", { type: "password", auto: "current-password" })}<button class="btn">Sign in</button></form></main>`, { bare: true }));
+const day = d => d ? new Date(d).toISOString().slice(0, 10) : "";
+export const hqHome = ({ rows, who }) => {
+  const n = f => rows.filter(f).length, sent = rows.reduce((a, r) => a + (r.packets || 0), 0);
+  const box = (k, v) => `<div class="card"><h2>${v}</h2><p>${k}</p></div>`;
+  return hidden(page("Admin", `<header class="bar"><span class="mark">Admin</span><nav><span>${esc(who)}</span><form method="post" action="?out=1"><button class="link">Sign out</button></form></nav></header>
+<main><h1>Agents</h1><div class="two">${box("accounts", rows.length)}${box("pages set up", n(r => r.slug))}${box("email confirmed", n(r => r.verified))}${box("packets sent", sent)}</div>
+<div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Brokerage</th><th>Page</th><th>Color</th><th>Photo</th><th>Logo</th><th>Email confirmed</th><th>Packets sent</th><th>Last sent</th><th>Joined</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${esc(r.brokerage)}</td><td>${r.slug ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.theme ? `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${esc(r.theme)};vertical-align:middle"></span> ${esc(r.theme)}` : "Original"}</td><td>${r.photo ? "Yes" : "No"}</td><td>${r.logo ? "Yes" : "No"}</td><td>${r.verified ? "Yes" : "No"}</td><td>${r.packets || 0}</td><td>${day(r.last_sent)}</td><td>${day(r.created)}</td><td>${r.disabled ? "Off" : "On"}</td></tr>`).join("")}</tbody></table></div></main>`, { bare: true }));
+};

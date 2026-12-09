@@ -51,6 +51,16 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
   const q = db.q;
   const base = (env.BASE_URL || env.RENDER_EXTERNAL_URL || "http://localhost:" + (env.PORT || 3000)).replace(/\/+$/, "");
   const admins = String(env.ADMIN_EMAILS || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
+  // Hidden admin site: only exists when ADMIN_PATH and ADMIN_PASSWORD_HASH are set. One shared password, two allowed emails.
+  const hqPath = /^\/[\w-]{16,}$/.test(env.ADMIN_PATH || "") && env.ADMIN_PASSWORD_HASH ? env.ADMIN_PATH : "";
+  const hqEmails = String(env.ADMIN_LOGIN_EMAILS || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
+  const hqSign = exp => exp + "." + crypto.createHmac("sha256", env.ADMIN_PASSWORD_HASH).update("hq" + exp).digest("hex");
+  const hqWho = req => {
+    const m = /(?:^|;\s*)hq=(\d+)\.([0-9a-f]{64})\.([\w.@-]+)/.exec(req.headers.cookie || "");
+    if (!m || +m[1] < Date.now()) return "";
+    const good = hqSign(m[1]).split(".")[1];
+    return crypto.timingSafeEqual(Buffer.from(good), Buffer.from(m[2])) && hqEmails.includes(m[3]) ? m[3] : "";
+  };
   const files = fs.readdirSync(assets);
   const script = files.find(f => /^appraisal-prep\..*\.min\.js$/.test(f));
   const canEmail = !!(env.RESEND_API_KEY && env.FROM_ADDRESS);
@@ -115,7 +125,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
     for (const h of ["x-forwarded-for", "cf-connecting-ip"]) if (req.headers[h]) headers[h] = req.headers[h];
     const reply = await worker.fetch(new Request(base + "/api/mail", { method: "POST", headers, body: JSON.stringify({ ...b, agentKey: slug, linkKey: "", agentEmail: "" }) }),
       { ...env, ROSTER_URL: "", AGENTS: JSON.stringify({ [slug]: agent }), ALLOWED_ORIGINS: origin, PRIVACY_URL: env.PRIVACY_URL || "" });
-    if (b.type !== "check" && reply.ok) sends.set(u.id, { day, n: count + 1 });
+    if (b.type !== "check" && reply.ok) { sends.set(u.id, { day, n: count + 1 }); await q("update users set packets=packets+1, last_sent=now() where id=$1", [u.id]).catch(() => {}); }
     return reply;
   }
 
@@ -200,6 +210,23 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         return go(to, cookie(t, SESSION_DAYS * 86400));
       };
 
+      if (hqPath && path === hqPath) {
+        const hq = h => send(200, h, undefined, { "content-security-policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'", "x-robots-tag": "noindex" });
+        const hcookie = (v, age) => ({ "set-cookie": `hq=${v}; Path=${hqPath}; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? "; Secure" : ""}` });
+        if (method === "POST" && url.searchParams.get("out")) return go(hqPath, hcookie("", 0));
+        if (method === "POST") {
+          const email = field("email").toLowerCase(), pass = String(form.get("password") || "").slice(0, 200);
+          const bad = () => send(401, P.hqLogin({ error: "That email and password do not match.", email }), undefined, { "x-robots-tag": "noindex" });
+          if (tooMany("hq:" + ip, 10) || tooMany("hq:all", 40)) return send(429, P.hqLogin({ error: "Too many tries. Wait an hour." }), undefined, { "x-robots-tag": "noindex" });
+          const okPass = await checkPass(pass, env.ADMIN_PASSWORD_HASH);
+          if (!okPass || !hqEmails.includes(email)) return bad();
+          const exp = Date.now() + 12 * 3600_000;
+          return go(hqPath, hcookie(hqSign(exp) + "." + email, 12 * 3600));
+        }
+        const who = hqWho(req);
+        if (!who) return hq(P.hqLogin());
+        return hq(P.hqHome({ who, rows: await q("select id,name,email,brokerage,slug,theme,photo<>'' as photo,logo<>'' as logo,verified,disabled,packets,last_sent,created from users order by created desc limit 2000") }));
+      }
       if (path === "/") return user ? go("/dashboard") : view("Welcome", P.landing(), false, 200, true);
 
       if (path === "/signup") {
