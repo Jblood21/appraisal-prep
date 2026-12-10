@@ -107,6 +107,8 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
   };
 
   const sends = new Map();
+  const today = () => new Date().toISOString().slice(0, 10);
+  const bump = (id, secs, views) => q("insert into activity(user_id,day,seconds,views) values($1,$2,$3,$4) on conflict(user_id,day) do update set seconds=activity.seconds+$3, views=activity.views+$4", [id, today(), secs, views]).catch(() => {});
 
   // The mailer code is the same one the single-agent site uses. It is given a roster holding only this agent.
   async function mail(req, raw, origin) {
@@ -125,7 +127,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
     for (const h of ["x-forwarded-for", "cf-connecting-ip"]) if (req.headers[h]) headers[h] = req.headers[h];
     const reply = await worker.fetch(new Request(base + "/api/mail", { method: "POST", headers, body: JSON.stringify({ ...b, agentKey: slug, linkKey: "", agentEmail: "" }) }),
       { ...env, ROSTER_URL: "", AGENTS: JSON.stringify({ [slug]: agent }), ALLOWED_ORIGINS: origin, PRIVACY_URL: env.PRIVACY_URL || "" });
-    if (b.type !== "check" && reply.ok) { sends.set(u.id, { day, n: count + 1 }); await q("update users set packets=packets+1, last_sent=now() where id=$1", [u.id]).catch(() => {}); }
+    if (b.type !== "check" && reply.ok) { sends.set(u.id, { day, n: count + 1 }); await q("update users set packets=packets+1, last_sent=now() where id=$1", [u.id]).catch(() => {}); await q("insert into packet_log(user_id,day) values($1,$2)", [u.id, today()]).catch(() => {}); }
     return reply;
   }
 
@@ -172,7 +174,9 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         const a = /^\/a\/([a-z0-9-]+)\/?$/.exec(path);
         if (a) {
           const u = (await q("select * from users where slug=$1", [a[1]]))[0];
-          return canSee(u, await viewerOf(req)) ? send(200, P.clientPage(u.name, u.slug, script + "?v=" + scriptVer)) : send(404, P.page("Not found", '<main class="narrow"><h1>This page is not available</h1><p>Check the link with the person who sent it.</p></main>', { bare: true }));
+          const viewer = await viewerOf(req);
+          if (u && live(u) && viewer?.id !== u.id && !tooMany("view:" + u.id + ":" + ip, 5, 600_000)) await bump(u.id, 0, 1);
+          return canSee(u, viewer) ? send(200, P.clientPage(u.name, u.slug, script + "?v=" + scriptVer)) : send(404, P.page("Not found", '<main class="narrow"><h1>This page is not available</h1><p>Check the link with the person who sent it.</p></main>', { bare: true }));
         }
       }
 
@@ -225,7 +229,19 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
         }
         const who = hqWho(req);
         if (!who) return hq(P.hqLogin());
-        return hq(P.hqHome({ who, rows: await q("select id,name,email,brokerage,slug,theme,photo<>'' as photo,logo<>'' as logo,verified,disabled,packets,last_sent,created from users order by created desc limit 2000") }));
+        {
+          const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
+          const rows = await q("select id,name,email,brokerage,slug,theme,photo<>'' as photo,logo<>'' as logo,verified,disabled,packets,last_sent,created from users order by created desc limit 2000");
+          const tot = new Map((await q("select user_id, sum(seconds) as s, sum(views) as v from activity group by user_id")).map(r => [r.user_id, r]));
+          for (const r of rows) { const t = tot.get(r.id); r.secs = Number(t?.s || 0); r.views = Number(t?.v || 0); }
+          const act = await q("select day, sum(seconds) as s, sum(views) as v from activity where day>=$1 group by day", [since]);
+          const pk = await q("select day, count(*) as n from packet_log where day>=$1 group by day", [since]);
+          return hq(P.hqHome({ who, rows, since, act: act.map(r => ({ day: r.day, s: Number(r.s), v: Number(r.v) })), pk: pk.map(r => ({ day: r.day, n: Number(r.n) })) }));
+        }
+      }
+      if (path === "/ping" && method === "POST") {
+        if (user && !tooMany("ping:" + user.id, 130)) await bump(user.id, 30, 0);
+        return send(204, "", "text/plain");
       }
       if (path === "/") return user ? go("/dashboard") : view("Welcome", P.landing(), false, 200, true);
 

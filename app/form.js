@@ -1,5 +1,9 @@
 // Shrinks pictures in the browser before upload, and handles the copy buttons.
 (function () {
+  if (document.querySelector('header.bar form[action="/logout"]')) {
+    var beat = function () { if (!document.hidden && navigator.sendBeacon) navigator.sendBeacon("/ping", ""); };
+    setInterval(beat, 30000); beat();
+  }
   document.querySelectorAll(".pic").forEach(function (box) {
     var file = box.querySelector("input[type=file]"), out = box.querySelector("input[type=hidden]"), img = box.querySelector("img");
     file.addEventListener("change", function () {

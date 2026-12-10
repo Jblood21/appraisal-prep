@@ -7,6 +7,8 @@ create table if not exists users(
   phone text not null default '', license text not null default '', website text not null default '',
   photo text not null default '', logo text not null default '', theme text not null default '', packets int not null default 0, last_sent timestamptz, created timestamptz not null default now());
 create table if not exists sessions(hash text primary key, user_id int not null references users(id) on delete cascade, expires timestamptz not null);
+create table if not exists activity(user_id int not null references users(id) on delete cascade, day text not null, seconds int not null default 0, views int not null default 0, primary key(user_id, day));
+create table if not exists packet_log(user_id int not null references users(id) on delete cascade, day text not null);
 create table if not exists tokens(hash text primary key, user_id int not null references users(id) on delete cascade, kind text not null, expires timestamptz not null);
 `;
 
