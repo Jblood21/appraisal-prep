@@ -108,27 +108,53 @@ export const hqLogin = ({ error = "", email = "" } = {}) => hidden(page("Admin",
 const day = d => d ? new Date(d).toISOString().slice(0, 10) : "";
 const mins = s => s < 60 ? (s ? "<1 min" : "0") : s < 3600 ? Math.round(s / 60) + " min" : Math.floor(s / 3600) + " h " + Math.round((s % 3600) / 60) + " min";
 const days = since => Array.from({ length: 30 }, (_, i) => new Date(Date.parse(since) + i * 86_400_000).toISOString().slice(0, 10));
-const column = (title, series, unit = "") => {
-  const max = Math.max(1, ...series.map(d => d.v)), w = 30 * 18, h = 110;
-  const bars = series.map((d, i) => { const bh = Math.round(d.v / max * h); return `<rect x="${i * 18 + 2}" y="${h - bh}" width="14" height="${bh}" rx="2" fill="#2f7a7b"><title>${d.day}: ${d.v}${unit}</title></rect>`; }).join("");
-  return `<div class="card"><h2>${title}</h2><svg viewBox="0 0 ${w} ${h + 18}" role="img" aria-label="${esc(title)}, last 30 days" style="width:100%;height:auto"><line x1="0" x2="${w}" y1="${h}" y2="${h}" stroke="#d3e0e0"/>${bars}<text x="0" y="${h + 14}" font-size="10" fill="#46535a">${series[0].day.slice(5)}</text><text x="${w}" y="${h + 14}" font-size="10" text-anchor="end" fill="#46535a">${series.at(-1).day.slice(5)}</text></svg><p class="hint">Peak day: ${max}${unit}. Total: ${series.reduce((a, d) => a + d.v, 0)}${unit}</p></div>`;
+let chartId = 0;
+const nice = m => { const e = Math.pow(10, Math.floor(Math.log10(Math.max(m, 1)))), f = m / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
+const area = (title, series, color, unit, big) => {
+  const id = "g" + ++chartId, W = 520, H = 190, L = 34, R = 10, T = 12, B = 24, iw = W - L - R, ih = H - T - B;
+  const top = Math.max(4, nice(Math.max(...series.map(d => d.v), 1))), x = i => L + i * iw / (series.length - 1), y = v => T + ih - v / top * ih;
+  const pts = series.map((d, i) => [x(i), y(d.v)]);
+  let line = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1y = Math.min(T + ih, Math.max(T, p1[1] + (p2[1] - p0[1]) / 6)), c2y = Math.min(T + ih, Math.max(T, p2[1] - (p3[1] - p1[1]) / 6));
+    line += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${c1y.toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  const grid = [0, 1, 2, 3, 4].map(i => { const v = top * i / 4, yy = y(v); return `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L - 6}" y="${yy + 3.5}" text-anchor="end" class="ax">${Number.isInteger(v) ? v : v.toFixed(1)}</text>`; }).join("");
+  const ticks = series.map((d, i) => i % 6 === 0 || i === series.length - 1 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === series.length - 1 ? "end" : "middle"}" class="ax">${new Date(d.day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</text>` : "").join("");
+  const hover = series.map((d, i) => `<rect x="${x(i) - iw / series.length / 2}" y="${T}" width="${iw / series.length}" height="${ih}" fill="transparent"><title>${d.day}: ${d.v}${unit}</title></rect>`).join("");
+  const last = pts.at(-1);
+  return `<section class="card chart"><div class="chead"><h2>${title}</h2><div class="big" style="--c:${color}">${big}</div></div><p class="hint">Last 30 days</p>
+<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}, last 30 days"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${grid}${ticks}
+<path d="${line} L${W - R},${T + ih} L${L},${T + ih} Z" fill="url(#${id})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="4.5" fill="#fff" stroke="${color}" stroke-width="2.5"/>${hover}</svg></section>`;
 };
-const hbars = (title, items) => {
+const hbars = (title, items, color = "#2f7a7b", sub = "") => {
   const max = Math.max(1, ...items.map(d => d.v));
-  return `<div class="card"><h2>${title}</h2>${items.length ? `<svg viewBox="0 0 500 ${items.length * 26}" role="img" aria-label="${esc(title)}" style="width:100%;height:auto">${items.map((d, i) => `<text x="0" y="${i * 26 + 16}" font-size="12" fill="#0b1114">${esc(d.k.slice(0, 22))}</text><rect x="150" y="${i * 26 + 4}" width="${Math.max(2, Math.round(d.v / max * 270))}" height="16" rx="3" fill="#2f7a7b"/><text x="${150 + Math.max(2, Math.round(d.v / max * 270)) + 6}" y="${i * 26 + 16}" font-size="12" fill="#46535a">${esc(d.label ?? d.v)}</text>`).join("")}</svg>` : '<p class="hint">Nothing yet.</p>'}</div>`;
+  return `<section class="card chart"><div class="chead"><h2>${title}</h2></div>${sub ? `<p class="hint">${sub}</p>` : ""}${items.length ? `<ul class="hb">${items.map(d => `<li><span class="k">${esc(d.k)}</span><span class="track"><i style="width:${Math.max(3, d.v / max * 100)}%;background:${color}"></i></span><b>${esc(d.label ?? d.v)}</b></li>`).join("")}</ul>` : '<p class="hint">Nothing yet.</p>'}</section>`;
 };
+const donut = (title, items) => {
+  const total = items.reduce((a, d) => a + d.v, 0) || 1, R = 52, C = 2 * Math.PI * R;
+  let off = 0;
+  const arcs = items.map(d => { const len = d.v / total * C, el = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${d.color}" stroke-width="22" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"><title>${esc(d.k)}: ${d.v}</title></circle>`; off += len; return el; }).join("");
+  return `<section class="card chart"><div class="chead"><h2>${title}</h2></div>${items.length ? `<div class="donut"><svg viewBox="0 0 140 140" role="img" aria-label="${esc(title)}"><circle cx="70" cy="70" r="${R}" fill="none" stroke="#e6efef" stroke-width="22"/>${arcs}<text x="70" y="68" text-anchor="middle" class="dn">${total}</text><text x="70" y="84" text-anchor="middle" class="ax">agents</text></svg>
+<ul class="leg">${items.map(d => `<li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="${d.color}"/></svg>${esc(d.k)} <b>${d.v}</b></li>`).join("")}</ul></div>` : '<p class="hint">Nothing yet.</p>'}</section>`;
+};
+const kpi = (label, value, color) => `<div class="kpi" style="--c:${color}"><b>${value}</b><span>${label}</span></div>`;
 export const hqHome = ({ rows, who, since, act, pk }) => {
   const n = f => rows.filter(f).length, sent = rows.reduce((a, r) => a + (r.packets || 0), 0), secs = rows.reduce((a, r) => a + r.secs, 0), views = rows.reduce((a, r) => a + r.views, 0);
-  const box = (k, v) => `<div class="card"><h2>${v}</h2><p>${k}</p></div>`;
-  const D = days(since), by = (list, f) => D.map(day => ({ day, v: f(list.filter(x => x.day === day)) }));
-  const joined = rows.map(r => ({ day: new Date(r.created).toISOString().slice(0, 10) }));
+  const D = days(since), by = (list, f) => D.map(d => ({ day: d, v: f(list.filter(x => x.day === d)) })), sum = (l, k) => l.reduce((a, x) => a + x[k], 0);
+  const joined = by(rows.map(r => ({ day: new Date(r.created).toISOString().slice(0, 10) })), l => l.length);
+  const mn = by(act, l => Math.round(sum(l, "s") / 60)), pkd = by(pk, l => sum(l, "n")), vw = by(act, l => sum(l, "v"));
+  const tot = s => s.reduce((a, d) => a + d.v, 0);
   const top = rows.filter(r => r.secs).sort((a, b) => b.secs - a.secs).slice(0, 8).map(r => ({ k: r.name || r.email, v: r.secs, label: mins(r.secs) }));
-  const funnel = [["Signed up", rows.length], ["Set up a page", n(r => r.slug)], ["Confirmed email", n(r => r.verified)], ["Sent a packet", n(r => r.packets > 0)]].map(([k, v]) => ({ k, v }));
-  const colors = {}; for (const r of rows) { const k = r.theme || "Original teal"; colors[k] = (colors[k] || 0) + 1; }
-  const colorList = Object.entries(colors).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ k, v }));
+  const funnel = [["Signed up", rows.length], ["Set up a page", n(r => r.slug)], ["Confirmed email", n(r => r.verified)], ["Sent a packet", n(r => r.packets > 0)]].map(([k, v]) => ({ k, v, label: v + " (" + (rows.length ? Math.round(v / rows.length * 100) : 0) + "%)" }));
+  const colors = {}; for (const r of rows) { const k = r.theme || "#328081"; colors[k] = (colors[k] || 0) + 1; }
+  const colorList = Object.entries(colors).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ k: k === "#328081" ? "Original teal" : k, v, color: k }));
+  const pill = r => `<span class="pill ${r.disabled ? "off" : "on"}">${r.disabled ? "Off" : "On"}</span>`;
+  const dot = c => `<svg class="dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="${esc(c)}"/></svg>`;
   return hidden(page("Admin", `<header class="bar"><span class="mark">Admin</span><nav><span>${esc(who)}</span><form method="post" action="?out=1"><button class="link">Sign out</button></form></nav></header>
-<main><h1>Agents</h1><div class="two">${box("accounts", rows.length)}${box("pages set up", n(r => r.slug))}${box("total time on the site", mins(secs))}${box("client page views", views)}${box("email confirmed", n(r => r.verified))}${box("packets sent", sent)}</div>
-<div class="two">${column("New accounts per day", by(joined, l => l.length))}${column("Time on the site per day (minutes)", by(act.map(a => ({ day: a.day, n: a.s })), l => Math.round(l.reduce((a, x) => a + x.n, 0) / 60)), " min")}${column("Packets sent per day", by(pk.map(a => ({ day: a.day, n: a.n })), l => l.reduce((a, x) => a + x.n, 0)))}${column("Client page views per day", by(act.map(a => ({ day: a.day, n: a.v })), l => l.reduce((a, x) => a + x.n, 0)))}</div>
-<div class="two">${hbars("Agents by time on the site", top)}${hbars("How far agents get", funnel)}${hbars("Page colors", colorList)}</div>
-<div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Brokerage</th><th>Page</th><th>Color</th><th>Photo</th><th>Logo</th><th>Email confirmed</th><th>Time used</th><th>Client views</th><th>Packets sent</th><th>Last sent</th><th>Joined</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${esc(r.brokerage)}</td><td>${r.slug ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.theme ? `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${esc(r.theme)};vertical-align:middle"></span> ${esc(r.theme)}` : "Original"}</td><td>${r.photo ? "Yes" : "No"}</td><td>${r.logo ? "Yes" : "No"}</td><td>${r.verified ? "Yes" : "No"}</td><td>${mins(r.secs)}</td><td>${r.views}</td><td>${r.packets || 0}</td><td>${day(r.last_sent)}</td><td>${day(r.created)}</td><td>${r.disabled ? "Off" : "On"}</td></tr>`).join("")}</tbody></table></div></main>`, { bare: true }));
+<main class="hq"><h1>Overview</h1><div class="kpis">${kpi("Accounts", rows.length, "#2f7a7b")}${kpi("Pages set up", n(r => r.slug), "#3b6fb6")}${kpi("Time on the site", mins(secs), "#c98a1b")}${kpi("Client page views", views, "#7a5bb5")}${kpi("Email confirmed", n(r => r.verified), "#2f7a7b")}${kpi("Packets sent", sent, "#c2543d")}</div>
+<div class="charts">${area("New accounts", joined, "#2f7a7b", "", tot(joined))}${area("Time on the site (minutes)", mn, "#c98a1b", " min", tot(mn) + " min")}${area("Packets sent", pkd, "#c2543d", "", tot(pkd))}${area("Client page views", vw, "#7a5bb5", "", tot(vw))}
+${hbars("Agents by time on the site", top, "#c98a1b", "Most active first")}${hbars("How far agents get", funnel, "#3b6fb6", "Share of everyone who signed up")}${donut("Page colors", colorList)}</div>
+<h2 class="sect">All agents</h2><div class="card table"><table><thead><tr><th>Name</th><th>Email</th><th>Brokerage</th><th>Page</th><th>Color</th><th>Photo</th><th>Logo</th><th>Email confirmed</th><th>Time used</th><th>Client views</th><th>Packets sent</th><th>Last sent</th><th>Joined</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.name || "(not set up)")}</td><td>${esc(r.email)}</td><td>${esc(r.brokerage)}</td><td>${r.slug ? `<a href="/a/${esc(r.slug)}">${esc(r.slug)}</a>` : ""}</td><td>${r.theme ? dot(r.theme) + " " + esc(r.theme) : "Original"}</td><td>${r.photo ? "Yes" : "No"}</td><td>${r.logo ? "Yes" : "No"}</td><td>${r.verified ? "Yes" : "No"}</td><td>${mins(r.secs)}</td><td>${r.views}</td><td>${r.packets || 0}</td><td>${day(r.last_sent)}</td><td>${day(r.created)}</td><td>${pill(r)}</td></tr>`).join("")}</tbody></table></div></main>`, { bare: true }));
 };

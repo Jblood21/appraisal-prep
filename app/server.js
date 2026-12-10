@@ -215,7 +215,7 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       };
 
       if (hqPath && path === hqPath) {
-        const hq = h => send(200, h, undefined, { "content-security-policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'", "x-robots-tag": "noindex" });
+        const hq = h => send(200, h, undefined, { "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'", "x-robots-tag": "noindex" });
         const hcookie = (v, age) => ({ "set-cookie": `hq=${v}; Path=${hqPath}; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? "; Secure" : ""}` });
         if (method === "POST" && url.searchParams.get("out")) return go(hqPath, hcookie("", 0));
         if (method === "POST") {
