@@ -80,3 +80,6 @@ td .actions{flex-wrap:nowrap;align-items:center;justify-content:flex-end;white-s
 .dot{width:12px;height:12px;vertical-align:-1px}
 .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:600}.pill.on{background:#e7f3ec;color:#1f6b45}.pill.off{background:#fbeceb;color:var(--bad)}
 .hq tbody tr:nth-child(even){background:#f7fafa}.hq th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);white-space:nowrap}
+.attn{border-left:4px solid #c2543d;margin-top:18px}.attn ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}.attn li span{color:var(--ink2);font-size:.9rem}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.filters input:not([type=hidden]){width:260px;max-width:100%}.filters select{min-height:48px;padding:0 12px;font:inherit;border:1px solid #6b717c;border-radius:6px;background:#fff}
+.sortlink{color:inherit;text-decoration:none}.sortlink:hover{text-decoration:underline}.kv th{width:42%;font-weight:600;white-space:nowrap}.kv td{overflow-wrap:anywhere}.notes{display:grid;gap:10px;margin-top:14px}.notes textarea{font:inherit;min-height:110px}

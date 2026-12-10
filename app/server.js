@@ -107,6 +107,15 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
   };
 
   const sends = new Map();
+  // Packet emails that fail on our side are counted. Three in an hour emails the owners (at most once every 6 hours).
+  const fails = []; let alertedAt = 0;
+  const noteFailure = () => {
+    const now = Date.now(); fails.push(now); while (fails.length && now - fails[0] > 86_400_000) fails.shift();
+    if (fails.filter(t => now - t < 3_600_000).length >= 3 && now - alertedAt > 6 * 3_600_000) {
+      alertedAt = now;
+      for (const to of hqEmails) sendMail(to, "Packet emails are failing", "Three or more packet emails failed in the last hour. Check the email service and the site logs.", base + hqPath).catch(() => {});
+    }
+  };
   const today = () => new Date().toISOString().slice(0, 10);
   const bump = (id, secs, views) => q("insert into activity(user_id,day,seconds,views) values($1,$2,$3,$4) on conflict(user_id,day) do update set seconds=activity.seconds+$3, views=activity.views+$4", [id, today(), secs, views]).catch(() => {});
 
@@ -128,7 +137,24 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
     const reply = await worker.fetch(new Request(base + "/api/mail", { method: "POST", headers, body: JSON.stringify({ ...b, agentKey: slug, linkKey: "", agentEmail: "" }) }),
       { ...env, ROSTER_URL: "", AGENTS: JSON.stringify({ [slug]: agent }), ALLOWED_ORIGINS: origin, PRIVACY_URL: env.PRIVACY_URL || "" });
     if (b.type !== "check" && reply.ok) { sends.set(u.id, { day, n: count + 1 }); await q("update users set packets=packets+1, last_sent=now() where id=$1", [u.id]).catch(() => {}); await q("insert into packet_log(user_id,day) values($1,$2)", [u.id, today()]).catch(() => {}); }
+    if (b.type !== "check" && reply.status >= 500) noteFailure();
     return reply;
+  }
+
+  // Weekly summary to the owners. The service can sleep, so this runs on the first request after a week has passed.
+  let summaryCheck = 0;
+  async function weeklySummary() {
+    if (!hqPath || !canEmail || Date.now() - summaryCheck < 3_600_000) return;
+    summaryCheck = Date.now();
+    const last = (await q("select v from meta where k='summary'"))[0]?.v;
+    if (last && Date.now() - Number(last) < 7 * 86_400_000) return;
+    await q("delete from meta where k='summary'"); await q("insert into meta(k,v) values('summary',$1)", [String(Date.now())]);
+    if (!last) return;
+    const since = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+    const one = async sql => Number((await q(sql, [since]))[0]?.n || 0);
+    const joined = await one("select count(*) as n from users where created>=$1"), packets = await one("select count(*) as n from packet_log where day>=$1"), secs = await one("select coalesce(sum(seconds),0) as n from activity where day>=$1"), views = await one("select coalesce(sum(views),0) as n from activity where day>=$1");
+    const total = await one("select count(*) as n from users where $1<>''");
+    for (const to of hqEmails) await sendMail(to, "Appraisal Prep weekly summary", `This week: ${joined} new accounts, ${packets} packets sent, ${Math.round(secs / 60)} minutes on the site, ${views} client page views. ${total} accounts in all.`, base + hqPath);
   }
 
   let busy = 0;
@@ -217,28 +243,71 @@ export async function createApp({ env = process.env, db, assets = here("../.app/
       if (hqPath && path === hqPath) {
         const hq = h => send(200, h, undefined, { "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'", "x-robots-tag": "noindex" });
         const hcookie = (v, age) => ({ "set-cookie": `hq=${v}; Path=${hqPath}; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? "; Secure" : ""}` });
+        const noidx = { "x-robots-tag": "noindex" };
         if (method === "POST" && url.searchParams.get("out")) return go(hqPath, hcookie("", 0));
-        if (method === "POST") {
+        if (method === "POST" && !form.get("do")) {
           const email = field("email").toLowerCase(), pass = String(form.get("password") || "").slice(0, 200);
-          const bad = () => send(401, P.hqLogin({ error: "That email and password do not match.", email }), undefined, { "x-robots-tag": "noindex" });
-          if (tooMany("hq:" + ip, 10) || tooMany("hq:all", 40)) return send(429, P.hqLogin({ error: "Too many tries. Wait an hour." }), undefined, { "x-robots-tag": "noindex" });
+          if (tooMany("hq:" + ip, 10) || tooMany("hq:all", 40)) return send(429, P.hqLogin({ error: "Too many tries. Wait an hour." }), undefined, noidx);
           const okPass = await checkPass(pass, env.ADMIN_PASSWORD_HASH);
-          if (!okPass || !hqEmails.includes(email)) return bad();
+          if (!okPass || !hqEmails.includes(email)) return send(401, P.hqLogin({ error: "That email and password do not match.", email }), undefined, noidx);
           const exp = Date.now() + 12 * 3600_000;
           return go(hqPath, hcookie(hqSign(exp) + "." + email, 12 * 3600));
         }
         const who = hqWho(req);
-        if (!who) return hq(P.hqLogin());
-        {
-          const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
-          const rows = await q("select id,name,email,brokerage,slug,theme,photo<>'' as photo,logo<>'' as logo,verified,disabled,packets,last_sent,created from users order by created desc limit 2000");
-          const tot = new Map((await q("select user_id, sum(seconds) as s, sum(views) as v from activity group by user_id")).map(r => [r.user_id, r]));
-          for (const r of rows) { const t = tot.get(r.id); r.secs = Number(t?.s || 0); r.views = Number(t?.v || 0); }
-          const act = await q("select day, sum(seconds) as s, sum(views) as v from activity where day>=$1 group by day", [since]);
-          const pk = await q("select day, count(*) as n from packet_log where day>=$1 group by day", [since]);
-          return hq(P.hqHome({ who, rows, since, act: act.map(r => ({ day: r.day, s: Number(r.s), v: Number(r.v) })), pk: pk.map(r => ({ day: r.day, n: Number(r.n) })) }));
+        if (!who) return method === "POST" ? go(hqPath) : hq(P.hqLogin());
+        if (method === "POST") {
+          const id = parseInt(field("id"), 10) || 0, t = (await q("select * from users where id=$1", [id]))[0], act = field("do", 20);
+          let done = "Nothing changed.";
+          if (t) {
+            if (act === "toggle") { await q("update users set disabled=not disabled where id=$1", [id]); done = t.disabled ? "Account turned on." : "Account turned off."; }
+            else if (act === "reset") done = (await sendMail(t.email, "Reset your password", "Use this link within 2 hours to choose a new password:", base + "/reset?t=" + await linkToken(t.id, "reset", 2))) ? "Password reset email sent." : "The email could not be sent.";
+            else if (act === "verify") done = t.verified ? "Email was already confirmed." : (await sendVerify(t)) ? "Confirmation email sent." : "The email could not be sent.";
+            else if (act === "note") { await q("update users set notes=$1 where id=$2", [String(form.get("note") || "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim().slice(0, 2000), id]); done = "Note saved."; }
+          }
+          return go(`${hqPath}?agent=${id}&done=${encodeURIComponent(done)}`);
         }
+        const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
+        const rows = await q("select id,name,title,phone,license,website,email,brokerage,slug,theme,photo<>'' as photo,logo<>'' as logo,verified,disabled,packets,last_sent,notes,created from users order by created desc limit 2000");
+        const tot = new Map((await q("select user_id, sum(seconds) as s, sum(views) as v, max(day) as d from activity group by user_id")).map(r => [r.user_id, r]));
+        for (const r of rows) { const t = tot.get(r.id); r.secs = Number(t?.s || 0); r.views = Number(t?.v || 0); r.active = t?.d || ""; }
+        const agent = url.searchParams.get("agent");
+        if (agent) {
+          const r = rows.find(x => String(x.id) === agent);
+          if (!r) return go(hqPath);
+          const act = await q("select day, seconds as s, views as v from activity where user_id=$1 and day>=$2", [r.id, since]);
+          const pk = await q("select day, count(*) as n from packet_log where user_id=$1 and day>=$2 group by day", [r.id, since]);
+          return hq(P.hqAgent({ who, r, since, done: url.searchParams.get("done") || "", act: act.map(x => ({ day: x.day, s: Number(x.s), v: Number(x.v) })), pk: pk.map(x => ({ day: x.day, n: Number(x.n) })) }));
+        }
+        const filter = url.searchParams.get("f") || "", term = (url.searchParams.get("q") || "").toLowerCase().slice(0, 60), sort = url.searchParams.get("sort") || "created", dir = url.searchParams.get("dir") === "asc" ? 1 : -1;
+        const day10 = x => x ? new Date(x).toISOString().slice(0, 10) : "";
+        const ago = d => Date.now() - new Date(d).getTime();
+        const days = d => ago(d) / 86_400_000;
+        const attention = [];
+        for (const r of rows) {
+          if (r.disabled) continue;
+          const why = [];
+          if (!r.verified && days(r.created) > 2) why.push("Email not confirmed after 2 days");
+          if (r.verified && !r.slug) why.push("Confirmed but has not set up a page");
+          if (r.slug && !r.packets && days(r.created) > 7) why.push("Page is set up but no packets sent yet");
+          if (r.slug && days(r.active || r.created) > 14) why.push("No activity for 14 days");
+          if (why.length) attention.push({ r, why });
+        }
+        const keep = { "": () => true, nopage: r => !r.slug, unconfirmed: r => !r.verified, nopackets: r => r.slug && !r.packets, off: r => r.disabled, attention: r => attention.some(a => a.r === r) }[filter] || (() => true);
+        let list = rows.filter(r => keep(r) && (!term || [r.name, r.email, r.brokerage, r.slug].some(v => String(v || "").toLowerCase().includes(term))));
+        const keys = { name: r => (r.name || r.email).toLowerCase(), email: r => r.email, brokerage: r => (r.brokerage || "").toLowerCase(), time: r => r.secs, views: r => r.views, packets: r => r.packets || 0, created: r => new Date(r.created).getTime(), active: r => r.active || "" };
+        const kf = keys[sort] || keys.created;
+        list = [...list].sort((x, y) => (kf(x) > kf(y) ? 1 : kf(x) < kf(y) ? -1 : 0) * dir);
+        if (url.searchParams.get("csv")) {
+          const cell = v => { v = String(v ?? "").replace(/[\r\n]+/g, " "); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+          const head = ["Name", "Email", "Brokerage", "Phone", "Page", "Color", "Photo", "Logo", "Email confirmed", "Minutes on site", "Client views", "Packets sent", "Last sent", "Last active", "Joined", "Status", "Notes"];
+          const body = list.map(r => [r.name, r.email, r.brokerage, r.phone, r.slug ? `${base}/a/${r.slug}` : "", r.theme || "Original", r.photo ? "Yes" : "No", r.logo ? "Yes" : "No", r.verified ? "Yes" : "No", Math.round(r.secs / 60), r.views, r.packets || 0, day10(r.last_sent), r.active, day10(r.created), r.disabled ? "Off" : "On", r.notes].map(cell).join(","));
+          return send(200, "﻿" + [head.map(cell).join(","), ...body].join("\r\n"), "text/csv; charset=utf-8", { "content-disposition": `attachment; filename="agents-${today()}.csv"`, ...noidx });
+        }
+        const act = await q("select day, sum(seconds) as s, sum(views) as v from activity where day>=$1 group by day", [since]);
+        const pk = await q("select day, count(*) as n from packet_log where day>=$1 group by day", [since]);
+        return hq(P.hqHome({ who, rows, list, attention, filter, term, sort, dir: dir === 1 ? "asc" : "desc", since, hqPath, failed: fails.length, act: act.map(r => ({ day: r.day, s: Number(r.s), v: Number(r.v) })), pk: pk.map(r => ({ day: r.day, n: Number(r.n) })) }));
       }
+      weeklySummary().catch(() => {});
       if (path === "/ping" && method === "POST") {
         if (user && !tooMany("ping:" + user.id, 130)) await bump(user.id, 30, 0);
         return send(204, "", "text/plain");
